@@ -302,3 +302,4 @@ body.intro .aurora::after{-webkit-mask-image:linear-gradient(#000 0,#000 30%,tra
 body.moving .fade{visibility:hidden}
 .greet h1{letter-spacing:-0.03em}
 .b .w{display:inline}
+.viewer img.side{position:fixed;left:0;top:0;max-width:none;max-height:none;object-fit:contain;opacity:0;transform-origin:50% 0;pointer-events:none}

@@ -294,6 +294,7 @@
   var pendingContact = false;
 
   // ---------- image viewer: opens from the thumbnail, swipe sideways for the next one, drag down to put it back ----------
+  var vL = $('vL'), vR = $('vR');
   var viewer = $('viewer'), vImg = $('vImg'), lastFocus = null, vOpen = false, thumbs = [], R = null, T = null, moved = false;
   var chrome = [$('vClose'), $('vCap'), viewer.querySelector('.vnav')];
   var paintV = function () {
@@ -313,6 +314,16 @@
       vImg.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + (0.92 + 0.08 * Math.min(1, p)) * shrink + ')';
       vImg.style.clipPath = '';
     }
+    // the images either side wait just off-screen and travel with the current one, so a swipe never shows a gap
+    var showSides = R && vOpen && p > 0.97 && shots.length > 1;
+    [[vL, -1], [vR, 1]].forEach(function (pair) {
+      var im = pair[0];
+      if (!showSides) { im.style.opacity = 0; return; }
+      var D = (window.innerWidth + R.width) / 2 + 48;
+      im.style.left = R.left + 'px'; im.style.top = R.top + 'px'; im.style.width = R.width + 'px'; im.style.height = R.height + 'px';
+      im.style.opacity = 1;
+      im.style.transform = 'translate(' + (pair[1] * D + x) + 'px,' + y + 'px) scale(' + shrink + ')';
+    });
   };
   var vp = M.spring(0, paintV, 0.001), vx = M.spring(0, paintV, 0.3), vy = M.spring(0, paintV, 0.3);
   var thumbRect = function () {
@@ -321,7 +332,10 @@
   };
   var measure = function () { var tf = vImg.style.transform, cp = vImg.style.clipPath; vImg.style.transform = 'none'; vImg.style.clipPath = 'none'; R = vImg.getBoundingClientRect(); vImg.style.transform = tf; vImg.style.clipPath = cp; };
   var ready = function (fn) { if (vImg.decode) vImg.decode().then(fn, fn); else if (vImg.complete) fn(); else vImg.onload = fn; };
-  var showShot = function () { var s = shots[shotAt]; vImg.src = s[0]; vImg.alt = s[1] || ''; $('vCap').textContent = s[1] || ''; $('vCount').textContent = (shotAt + 1) + ' of ' + shots.length; $('vPrev').disabled = $('vNext').disabled = shots.length < 2; };
+  var showShot = function () {
+    var n = shots.length, s = shots[shotAt];
+    if (n > 1) { vL.src = shots[(shotAt - 1 + n) % n][0]; vR.src = shots[(shotAt + 1) % n][0]; }
+    vImg.src = s[0]; vImg.alt = s[1] || ''; $('vCap').textContent = s[1] || ''; $('vCount').textContent = (shotAt + 1) + ' of ' + shots.length; $('vPrev').disabled = $('vNext').disabled = shots.length < 2; };
   function openViewer(items, i, from) {
     var again = !vOpen && !viewer.hidden; // grabbed again while it was closing: carry on from where it is
     shots = items; shotAt = i; thumbs = from || []; lastFocus = document.activeElement; vOpen = true;
@@ -338,10 +352,14 @@
   };
   var step = function (d, v) {
     if (shots.length < 2) { vx.to(0, { velocity: v || 0, response: 0.35 }); return; }
-    var W = window.innerWidth;
-    vx.to(-d * W, { response: 0.32, damping: 1, velocity: v || 0, done: function () {
+    if (vx.done) vx.set(vx.target, true); // a quick second tap finishes the first slide straight away
+    if (!R) measure();
+    var D = (window.innerWidth + R.width) / 2 + 48;
+    vx.to(-d * D, { response: 0.42, damping: 1, velocity: v || 0, done: function () {
       shotAt = (shotAt + d + shots.length) % shots.length; showShot();
-      ready(function () { measure(); vx.set(d * W * 0.7); vx.to(0, { response: 0.4, damping: 1 }); });
+      measure(); vx.set(0);
+      if (!R.width) ready(function () { measure(); paintV(); });
+      var cap = $('vCap'); if (cap.animate && !M.reduce) cap.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
     } });
   };
   $('vClose').addEventListener('click', function () { closeViewer(); });
