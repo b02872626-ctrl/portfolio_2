@@ -301,3 +301,4 @@ body.intro .aurora::after{-webkit-mask-image:linear-gradient(#000 0,#000 30%,tra
 .fade i:nth-child(3){display:block;background:none;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);-webkit-mask-image:linear-gradient(to top,transparent 60%,#000 92%);mask-image:linear-gradient(to top,transparent 60%,#000 92%)}
 body.moving .fade{visibility:hidden}
 .greet h1{letter-spacing:-0.03em}
+.b .w{display:inline}

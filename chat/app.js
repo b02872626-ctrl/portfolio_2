@@ -40,14 +40,42 @@
     if (!on && typingRow) { typingRow.remove(); typingRow = null; }
   };
   // Nahu says a list of things, one after the other, with a short "typing" pause before each
+  // Nahu's words stream in a few at a time, each fading up softly, like an AI writing. Returns how long it takes.
+  var stream = function (b) {
+    if (M.reduce || !b.animate) return 0;
+    var words = [], walk = function (n) {
+      Array.prototype.slice.call(n.childNodes).forEach(function (c) {
+        if (c.nodeType === 3) {
+          var parts = c.textContent.split(/(\s+)/), frag = document.createDocumentFragment();
+          parts.forEach(function (p) { if (!p) return; if (/^\s+$/.test(p)) frag.appendChild(document.createTextNode(p)); else { var w = document.createElement('span'); w.className = 'w'; w.textContent = p; frag.appendChild(w); words.push(w); } });
+          c.parentNode.replaceChild(frag, c);
+        } else if (c.nodeType === 1 && c.tagName !== 'BR') walk(c);
+      });
+    };
+    walk(b);
+    var per = Math.max(14, Math.min(38, 1100 / Math.max(1, words.length)));
+    words.forEach(function (w, i) { w.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: i * per, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' }); });
+    return words.length * per + 200;
+  };
   var say = function (items) {
     var chain = Promise.resolve(), g0 = gen, stop = function () { if (g0 !== gen) throw 'moved'; };
     items.forEach(function (item) {
-      chain = chain.then(function () { stop(); typing(true); return wait(typeof item === 'string' ? Math.min(1300, 380 + item.length * 14) : 600); }).then(function () {
+      var hold = 0;
+      chain = chain.then(function () {
+        stop(); typing(true);
+        // a natural pause: longer messages take longer to "type"; pictures and tiles a little less
+        var len = typeof item === 'string' ? item.length : (item.textContent || '').trim().length, isText = typeof item === 'string' || (item.classList && item.classList.contains('row'));
+        return wait(isText ? Math.max(700, Math.min(2400, 600 + len * 16)) + Math.random() * 250 : 700);
+      }).then(function () {
         stop(); typing(false);
         var node = typeof item === 'string' ? row('g', bubble(item)) : item;
         if (!node.classList.contains('row')) node.classList.add('in');
-        C().appendChild(node); markLast(C(), avCls()); toBottom(); M.enter(node); if (document.body.classList.contains('intro')) fit();
+        C().appendChild(node); markLast(C(), avCls()); toBottom();
+        var b = node.classList.contains('row') && node.classList.contains('g') ? node.querySelector('.b:not(.typing)') : null;
+        if (b) { hold = stream(b); if (node.animate && !M.reduce) node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' }); }
+        else M.enter(node);
+        if (document.body.classList.contains('intro')) fit();
+        return wait(Math.min(hold, 1300) * 0.85);
       });
     });
     return chain;
