@@ -61,7 +61,7 @@
       var b = el('button', 'pill', ICON + '<span>' + esc(p[0]) + '</span>'); b.type = 'button'; if (p[2]) b.setAttribute('data-orb', p[2]);
       b.addEventListener('click', function () { if (busy) return; p[1](p[0]); });
       sugg.appendChild(b);
-      M.enter(b, { dy: 10, scale: 0.94, delay: 40 + i * 40, response: 0.38 });
+      M.enter(b, { dy: 10, scale: 0.94, delay: 120 + i * 90, response: 0.38 });
     });
   };
   var clearPills = function () {
@@ -83,11 +83,11 @@
   var typeOut = function (label) {
     return new Promise(function (done) {
       txt.innerHTML = '<span class="t"></span>'; txt.classList.add('typing');
-      var t = txt.firstChild, n = label.length, total = M.reduce ? 0 : Math.min(620, 16 * n + 120), t0 = performance.now();
+      var t = txt.firstChild, n = label.length, total = M.reduce ? 0 : Math.min(1100, 30 * n + 200), t0 = performance.now();
       var step = function (now) {
         var k = total ? Math.min(1, (now - t0) / total) : 1; t.textContent = label.slice(0, Math.ceil(n * k));
         if (k < 1) requestAnimationFrame(step);
-        else { send.classList.add('on'); txt.classList.remove('typing'); setTimeout(done, M.reduce ? 0 : 200); }
+        else { send.classList.add('on'); txt.classList.remove('typing'); setTimeout(done, M.reduce ? 0 : 380); }
       };
       requestAnimationFrame(step);
     });
@@ -101,7 +101,7 @@
       var r = row('d', bubble(esc(label))); r.classList.remove('in'); C().appendChild(r);
       scroll.scrollTop = scroll.scrollHeight;
       resetBox(); M.liftFrom(r.querySelector('.b'), from, size);
-      return wait(460);
+      return wait(650);
     }).then(function () { if (g0 !== gen) throw 'moved'; return say(answer); }).then(function () { busy = false; pills(after()); }, function () { if (g0 === gen) busy = false; });
   };
 

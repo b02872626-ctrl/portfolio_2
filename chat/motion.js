@@ -71,9 +71,10 @@
     o = o || {};
     if (!el.animate) return;
     if (M.reduce) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out', delay: o.delay || 0, fill: 'backwards' }); return; }
-    var dx = o.dx || 0, dy = o.dy == null ? 16 : o.dy, sc = o.scale == null ? 0.97 : o.scale, c = M.curve(o.response || 0.42);
-    el.animate([{ opacity: 0, transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sc + ')' }, { opacity: 1, transform: 'none' }],
-      { duration: c.ms, easing: c.ease, delay: o.delay || 0, fill: 'backwards' });
+    // softened: a third of the travel, almost no scaling, and slower to settle
+    var dx = (o.dx || 0) * 0.35, dy = (o.dy == null ? 16 : o.dy) * 0.35, sc = 1 - (1 - (o.scale == null ? 0.97 : o.scale)) * 0.25, c = M.curve((o.response || 0.42) * 1.7);
+    el.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sc + ')' }, { transform: 'none' }], { duration: c.ms, easing: c.ease, delay: o.delay || 0, fill: 'backwards' });
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: Math.round(c.ms * 0.55), easing: 'cubic-bezier(.4,0,.2,1)', delay: o.delay || 0, fill: 'backwards' });
   };
   // your message lifts out of the text box: its words start exactly where they were typed
   M.liftFrom = function (el, from, fromSize) {
@@ -81,10 +82,10 @@
     var to = el.getBoundingClientRect(), cs = getComputedStyle(el);
     if (M.reduce || !from || !to.width) { M.enter(el, { dy: 0 }); return; }
     var s = fromSize / parseFloat(cs.fontSize), pl = parseFloat(cs.paddingLeft), pt = parseFloat(cs.paddingTop);
-    var dx = from.left - to.left - pl * s, dy = from.top - to.top - pt * s, c = M.curve(0.45);
+    var dx = from.left - to.left - pl * s, dy = from.top - to.top - pt * s, c = M.curve(0.75);
     el.animate([{ transformOrigin: '0 0', transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + s + ')' }, { transformOrigin: '0 0', transform: 'none' }],
       { duration: c.ms, easing: c.ease });
-    var bg = el.animate([{ backgroundColor: 'rgba(42,10,16,0)', color: '#1C1C1E' }, { backgroundColor: '#2A0A10', color: '#fff' }], { duration: 220, easing: 'ease-out' });
+    var bg = el.animate([{ backgroundColor: 'rgba(42,10,16,0)', color: '#1C1C1E' }, { backgroundColor: '#2A0A10', color: '#fff' }], { duration: 480, easing: 'cubic-bezier(.4,0,.2,1)' });
   };
 
   // feedback on press, not on release
