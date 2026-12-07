@@ -58,31 +58,33 @@
   M.project = function (v, d) { d = d || 0.998; return (v / 1000) * d / (1 - d); };
   M.rubber = function (o, dim, c) { c = c || 0.55; return (o * dim * c) / (dim + c * Math.abs(o)); };
 
-  // something new arrives: rises a little and settles, no overshoot
+  // a critically damped spring, written as a CSS easing curve so the browser's compositor runs it
+  // (smooth even while the page is busy); falls back to a close cubic-bezier
+  var canLinear = !!(window.CSS && CSS.supports && CSS.supports('animation-timing-function', 'linear(0, 1)')), curves = {};
+  M.curve = function (response) {
+    var key = response.toFixed(3); if (curves[key]) return curves[key];
+    var w = 2 * Math.PI / response, D = 0; while (D < 4 && (1 + w * D) * Math.exp(-w * D) > 0.0015) D += 0.01;
+    var pts = [], N = 30; for (var i = 0; i <= N; i++) { var t = D * i / N; pts.push(i === N ? 1 : +(1 - (1 + w * t) * Math.exp(-w * t)).toFixed(4)); }
+    return (curves[key] = { ms: Math.round(D * 1000), ease: canLinear ? 'linear(' + pts.join(', ') + ')' : 'cubic-bezier(.2,.8,.2,1)' });
+  };
   M.enter = function (el, o) {
     o = o || {};
-    if (M.reduce) { if (el.animate) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' }); return; }
-    var dx = o.dx || 0, dy = o.dy == null ? 16 : o.dy, sc = o.scale == null ? 0.97 : o.scale;
-    el.style.opacity = 0;
-    var go = function () {
-      M.spring(0, function (p) {
-        el.style.opacity = Math.min(1, p * 1.5);
-        el.style.transform = p >= 1 ? '' : 'translate(' + dx * (1 - p) + 'px,' + dy * (1 - p) + 'px) scale(' + (sc + (1 - sc) * p) + ')';
-      }, 0.002).to(1, { response: o.response || 0.42, damping: 1, done: function () { el.style.opacity = ''; el.style.transform = ''; } });
-    };
-    if (o.delay) setTimeout(go, o.delay); else go();
+    if (!el.animate) return;
+    if (M.reduce) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out', delay: o.delay || 0, fill: 'backwards' }); return; }
+    var dx = o.dx || 0, dy = o.dy == null ? 16 : o.dy, sc = o.scale == null ? 0.97 : o.scale, c = M.curve(o.response || 0.42);
+    el.animate([{ opacity: 0, transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sc + ')' }, { opacity: 1, transform: 'none' }],
+      { duration: c.ms, easing: c.ease, delay: o.delay || 0, fill: 'backwards' });
   };
-
-  // something that came from somewhere else on screen travels from there (the reply you tapped becomes your message)
-  M.flipFrom = function (el, from) {
-    var to = el.getBoundingClientRect();
+  // your message lifts out of the text box: its words start exactly where they were typed
+  M.liftFrom = function (el, from, fromSize) {
+    if (!el.animate) return;
+    var to = el.getBoundingClientRect(), cs = getComputedStyle(el);
     if (M.reduce || !from || !to.width) { M.enter(el, { dy: 0 }); return; }
-    var dx = from.right - to.right, dy = from.bottom - to.bottom, s = from.height / to.height;
-    el.style.transformOrigin = '100% 100%';
-    M.spring(0, function (p) {
-      var q = 1 - p;
-      el.style.transform = p >= 1 ? '' : 'translate(' + dx * q + 'px,' + dy * q + 'px) scale(' + (1 + (s - 1) * q) + ')';
-    }, 0.001).to(1, { response: 0.45, damping: 1, done: function () { el.style.transformOrigin = ''; } });
+    var s = fromSize / parseFloat(cs.fontSize), pl = parseFloat(cs.paddingLeft), pt = parseFloat(cs.paddingTop);
+    var dx = from.left - to.left - pl * s, dy = from.top - to.top - pt * s, c = M.curve(0.45);
+    el.animate([{ transformOrigin: '0 0', transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + s + ')' }, { transformOrigin: '0 0', transform: 'none' }],
+      { duration: c.ms, easing: c.ease });
+    var bg = el.animate([{ backgroundColor: 'rgba(42,10,16,0)', color: '#1C1C1E' }, { backgroundColor: '#2A0A10', color: '#fff' }], { duration: 220, easing: 'ease-out' });
   };
 
   // feedback on press, not on release

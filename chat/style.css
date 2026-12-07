@@ -10,7 +10,7 @@ a{color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* top bar */
-.top{position:absolute;left:0;right:0;top:0;z-index:5;background:rgba(252,252,252,.72);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 28px;font-size:15px;color:var(--mute)}
+.top{position:absolute;left:0;right:0;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 28px;font-size:15px;color:var(--mute)}
 .top p{margin:0}
 .chats{display:flex;align-items:center;gap:12px;border:0;background:var(--grey);color:var(--ink);padding:10px 18px 10px 26px;border-radius:999px;font-size:15px;font-weight:500;min-height:44px}
 .dots{display:flex}.dots i{width:22px;height:22px;border-radius:50%;border:2px solid var(--bg);margin-left:-8px}
@@ -21,9 +21,9 @@ a{color:inherit}
 .scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
 .col{width:100%;max-width:948px;min-height:100%;margin:0 auto;padding:calc(var(--topH,84px) + 24px) 64px calc(var(--barH,90px) + 8px) 76px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;isolation:isolate}
 .col.project{justify-content:flex-start;padding-top:calc(var(--topH,84px) + 32px);padding-bottom:calc(var(--barH,90px) + 40px)}
-.row{display:flex;position:relative;max-width:100%;transition:filter .3s,opacity .3s}
+.row{display:flex;position:relative;max-width:100%}
 .row.g{align-self:flex-start;transform-origin:0 100%}.row.d{align-self:flex-end;transform-origin:100% 100%}
-.row.far{filter:blur(3px);opacity:.45}
+
 .b{position:relative;margin:0;background:var(--grey);border-radius:26px;padding:12px 20px;font-size:22px;line-height:1.35;max-width:560px;overflow-wrap:anywhere}
 .b.small{font-size:19px;line-height:1.45;max-width:640px}
 .b.info{font-size:17px}.b.info span{color:var(--mute)}
@@ -77,7 +77,7 @@ a{color:inherit}
 .stats b{display:block;font-size:40px;font-weight:500;letter-spacing:-.04em;line-height:1.05;color:var(--ink)}
 
 /* reply pills */
-.bar{position:absolute;left:0;right:0;bottom:0;z-index:5;background:rgba(252,252,252,.72);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);padding:14px max(64px,calc(50% - 410px)) 26px;display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+.bar{position:absolute;left:0;right:0;bottom:0;z-index:5;padding:18px max(64px,calc(50% - 410px)) 22px;background:linear-gradient(to top,var(--bg) 70%,rgba(252,252,252,0))}
 .pill{border:1.5px solid var(--dark);background:none;touch-action:manipulation;color:var(--dark);padding:11px 20px;border-radius:999px;font-size:19px;font-weight:500;min-height:48px;transition:background .2s,color .2s}
 .pill:hover{background:var(--dark);color:#fff}
 
@@ -111,7 +111,6 @@ a{color:inherit}
   .b{font-size:18px;border-radius:22px;padding:10px 16px}.b.small{font-size:17px}.b.info{font-size:15px}
   .av{left:-42px;width:32px;height:32px;font-size:11px}
   .tiles{grid-template-columns:1fr}
-  .bar{padding:12px 16px 22px;flex-direction:column;align-items:flex-end;gap:8px}
   .pill{font-size:17px}
   .orb{margin-left:-38px}.orb .say{position:static;min-height:48px;white-space:normal}
   .att button{width:92px;height:92px;border-radius:16px}.att button.wide{width:150px}
@@ -129,11 +128,9 @@ a{color:inherit}
 /* things the chat needs beyond plain bubbles */
 h1.b,h2.stamp{font-weight:400;letter-spacing:0}
 h2.stamp{font-size:15px;font-weight:500;color:var(--ink);padding-top:34px}
-.col.reading .row.far{filter:none;opacity:1}
-.tiles.far,.card.far,.stamp.far,.att.far,.sw.far,.stats.far{filter:blur(3px);opacity:.45;transition:filter .3s,opacity .3s}
-.col.reading .far{filter:none;opacity:1}
-.bar.wait{opacity:.35;pointer-events:none}
-.bar{transition:opacity .25s}
+
+
+
 .b.steps{display:flex;flex-direction:column;gap:8px;padding:16px 22px;font-size:20px}
 .b.steps>span{display:flex;gap:12px}.b.steps i{font-style:normal;color:var(--mute);width:14px;flex:none}
 .b.steps span span{display:flex;flex-direction:column}.b.steps b{font-weight:500}.b.steps small{font-size:16px;color:var(--mute)}
@@ -148,8 +145,49 @@ h2.stamp{font-size:15px;font-weight:500;color:var(--ink);padding-top:34px}
 /* motion is in motion.js (springs); CSS keeps only the press-free basics */
 .in{animation:none}
 .scrim{transition:none}
-@media (max-width:760px){.bar{padding:12px 16px 22px}}
-@media (prefers-reduced-transparency:reduce){.top,.bar{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
-@media (prefers-contrast:more){.top{border-bottom:1px solid var(--ink)}.bar{border-top:1px solid var(--ink)}}
+
+@media (prefers-reduced-transparency:reduce){.fade i{-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (prefers-contrast:more){.composer{border-color:var(--ink)}}
 
 .col.project{justify-content:flex-end}
+
+/* the top edge: messages stay sharp until they slide up under the header, then blur more the higher they go */
+.fade{position:absolute;left:0;right:0;top:0;height:min(38vh,340px);z-index:4;pointer-events:none}
+.fade i{position:absolute;inset:0}
+.fade i:nth-child(1){-webkit-backdrop-filter:blur(1px);backdrop-filter:blur(1px);-webkit-mask-image:linear-gradient(to top,transparent 0%,#000 22%);mask-image:linear-gradient(to top,transparent 0%,#000 22%)}
+.fade i:nth-child(2){-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);-webkit-mask-image:linear-gradient(to top,transparent 18%,#000 40%);mask-image:linear-gradient(to top,transparent 18%,#000 40%)}
+.fade i:nth-child(3){-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);-webkit-mask-image:linear-gradient(to top,transparent 36%,#000 58%);mask-image:linear-gradient(to top,transparent 36%,#000 58%)}
+.fade i:nth-child(4){-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);-webkit-mask-image:linear-gradient(to top,transparent 54%,#000 76%);mask-image:linear-gradient(to top,transparent 54%,#000 76%)}
+.fade i:nth-child(5){-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);-webkit-mask-image:linear-gradient(to top,transparent 72%,#000 94%);mask-image:linear-gradient(to top,transparent 72%,#000 94%)}
+.fade i:nth-child(6){background:linear-gradient(to bottom,rgba(252,252,252,.94) 0,rgba(252,252,252,.6) 24%,rgba(252,252,252,0) 62%)}
+
+/* the message box, with the replies you can send inside it */
+.composer{background:#fff;border:1px solid var(--line);border-radius:30px;padding:12px 12px 8px;display:flex;flex-direction:column;gap:6px}
+.sugg{display:flex;flex-wrap:wrap;gap:8px}
+.sugg .pill{font-size:17px;min-height:44px;padding:9px 18px}
+.field{display:flex;align-items:center;gap:10px;padding:2px 2px 2px 10px;min-height:46px;border-top:1px solid var(--line);margin-top:4px;padding-top:8px}
+.txt{flex:1;min-width:0;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.txt .ph{color:var(--mute)}
+.txt .t{display:inline-block;color:var(--ink)}
+.txt.typing::after{content:"";display:inline-block;width:2px;height:1.15em;margin-left:2px;vertical-align:-.2em;background:var(--dark);animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.send{width:38px;height:38px;flex:none;border-radius:50%;background:var(--grey);color:var(--mute);display:flex;align-items:center;justify-content:center;transition:background .15s,color .15s}
+.send.on{background:var(--dark);color:#fff}
+@media (max-width:760px){
+  .bar{padding:14px 10px 12px}
+  .composer{border-radius:26px;padding:10px 10px 6px}
+  .sugg .pill{font-size:16px;min-height:42px;padding:8px 15px}
+  .txt{font-size:17px}
+}
+.sugg:empty{display:none}
+.sugg:empty+.field{border-top:0;margin-top:0;padding-top:2px}
+.composer{transition:none}
+
+/* replies as small chips inside the message box */
+.sugg{gap:6px}
+.sugg .pill{display:inline-flex;align-items:center;gap:7px;border:0;background:var(--grey);color:var(--ink);border-radius:12px;font-size:15px;font-weight:500;line-height:1.2;min-height:34px;padding:6px 12px 6px 10px;transition:background .15s}
+.sugg .pill svg{flex:none;color:var(--mute)}
+.sugg .pill:hover{background:#E2E2E6;color:var(--ink)}
+.field{border-top:0;margin-top:0;padding-top:2px}
+.composer{padding:10px 10px 6px 10px;border-radius:24px}
+@media (max-width:760px){.sugg .pill{font-size:14px;min-height:32px;padding:5px 11px 5px 9px}}

@@ -5,7 +5,7 @@
   var M = window.Motion;
   var EMAIL = 'nahusenaygebreamlak@gmail.com';
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var scroll = $('scroll'), colN = $('col-nahu'), colP = $('col-project'), bar = $('bar'), who = $('who');
+  var scroll = $('scroll'), colN = $('col-nahu'), colP = $('col-project'), bar = $('bar'), sugg = $('sugg'), txt = $('txt'), send = $('send'), who = $('who');
   var orb = null, orbBox = null, busy = false, view = 'nahu';
   var short = { kash: 'Kash', afriwork: 'Afriwork', 'employer-research': 'Research', loop: 'Loop' };
   var tone = { kash: 'kash', afriwork: 'afriwork', 'employer-research': 'research', loop: 'loop' };
@@ -29,9 +29,7 @@
   var avCls = function () { return view === 'nahu' ? '' : 'grad ' + tone[view]; };
   var gen = 0; // bumps when you switch chats, so a half-finished reply in the old chat stops
   var blurOld = function () {
-    var kids = C().children, lastD = -1, i;
-    for (i = 0; i < kids.length; i++) if (kids[i].classList.contains('d')) lastD = i;
-    for (i = 0; i < kids.length; i++) if (!kids[i].classList.contains('orb')) kids[i].classList.toggle('far', i < lastD);
+    /* older messages stay sharp; they only blur as they slide under the top edge (see .fade) */
   };
   scroll.addEventListener('scroll', function () { C().classList.toggle('reading', scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight > 120); });
 
@@ -54,21 +52,22 @@
     });
     return chain;
   };
-  var srcRect = null;
+  var ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/></svg>';
   var nahuList = null;
   var pills = function (list) {
     if (view === 'nahu') nahuList = list;
-    bar.innerHTML = ''; bar.style.pointerEvents = '';
+    sugg.innerHTML = ''; sugg.style.pointerEvents = '';
     list.forEach(function (p, i) {
-      var b = el('button', 'pill', esc(p[0])); b.type = 'button'; if (p[2]) b.setAttribute('data-orb', p[2]);
-      b.addEventListener('click', function () { if (busy) return; srcRect = b.getBoundingClientRect(); b.style.visibility = 'hidden'; p[1](p[0]); });
-      bar.appendChild(b);
-      M.enter(b, { dy: 12, scale: 0.94, delay: 60 + i * 45, response: 0.4 });
+      var b = el('button', 'pill', ICON + '<span>' + esc(p[0]) + '</span>'); b.type = 'button'; if (p[2]) b.setAttribute('data-orb', p[2]);
+      b.addEventListener('click', function () { if (busy) return; p[1](p[0]); });
+      sugg.appendChild(b);
+      M.enter(b, { dy: 10, scale: 0.94, delay: 40 + i * 40, response: 0.38 });
     });
   };
   var clearPills = function () {
-    bar.style.pointerEvents = 'none';
-    Array.prototype.forEach.call(bar.children, function (b) { if (b.style.visibility !== 'hidden' && b.animate) b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out', fill: 'forwards' }); });
+    sugg.style.pointerEvents = 'none';
+    setTimeout(function () { if (sugg.style.pointerEvents === 'none') sugg.innerHTML = ''; }, 150);
+    Array.prototype.forEach.call(sugg.children, function (b) { if (b.animate) b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out', fill: 'forwards' }); });
   };
   // once the visitor replies, the orb folds away and the conversation takes the space
   var dropOrb = function () {
@@ -79,13 +78,31 @@
       box.style.opacity = Math.max(0, p * 1.6 - 0.6); box.style.transform = 'scale(' + (0.8 + 0.2 * p) + ')';
     }, 0.002).to(0, { response: 0.5, damping: 1, done: function () { if (orb) { orb.stop(); orb = null; } box.remove(); } });
   };
+  // the tapped reply types itself into the message box, then sends
+  var resetBox = function () { txt.classList.remove('typing'); txt.innerHTML = '<span class="ph">Tap a question to send it</span>'; send.classList.remove('on'); };
+  var typeOut = function (label) {
+    return new Promise(function (done) {
+      txt.innerHTML = '<span class="t"></span>'; txt.classList.add('typing');
+      var t = txt.firstChild, n = label.length, total = M.reduce ? 0 : Math.min(620, 16 * n + 120), t0 = performance.now();
+      var step = function (now) {
+        var k = total ? Math.min(1, (now - t0) / total) : 1; t.textContent = label.slice(0, Math.ceil(n * k));
+        if (k < 1) requestAnimationFrame(step);
+        else { send.classList.add('on'); txt.classList.remove('typing'); setTimeout(done, M.reduce ? 0 : 200); }
+      };
+      requestAnimationFrame(step);
+    });
+  };
   var ask = function (label, answer, after) {
-    busy = true; var from = srcRect; srcRect = null; clearPills(); dropOrb();
-    var r = row('d', bubble(esc(label))); C().appendChild(r); blurOld();
-    scroll.scrollTop = scroll.scrollHeight;
-    if (from) M.flipFrom(r.querySelector('.b'), from); else M.enter(r);
+    busy = true; clearPills(); dropOrb();
     var g0 = gen;
-    return wait(420).then(function () { if (g0 !== gen) throw 'moved'; return say(answer); }).then(function () { busy = false; pills(after()); }, function () { if (g0 === gen) busy = false; });
+    return typeOut(label).then(function () {
+      if (g0 !== gen) throw 'moved';
+      var span = txt.querySelector('.t'), from = span ? span.getBoundingClientRect() : null, size = span ? parseFloat(getComputedStyle(span).fontSize) : 19;
+      var r = row('d', bubble(esc(label))); r.classList.remove('in'); C().appendChild(r);
+      scroll.scrollTop = scroll.scrollHeight;
+      resetBox(); M.liftFrom(r.querySelector('.b'), from, size);
+      return wait(460);
+    }).then(function () { if (g0 !== gen) throw 'moved'; return say(answer); }).then(function () { busy = false; pills(after()); }, function () { if (g0 === gen) busy = false; });
   };
 
   // ---------- Nahu's chat ----------
@@ -225,7 +242,7 @@
     colP.appendChild(el('p', 'stamp', esc(p.kicker)));
     busy = true; var g0 = gen;
     say([row('g', bubble(esc(p.summary), '', 'h1'))]).then(function () { if (g0 === gen) { busy = false; pills(after()); } }, function () {});
-    bar.innerHTML = '';
+    sugg.innerHTML = '';
   };
   var pendingContact = false;
 
@@ -362,7 +379,7 @@
   M.press(document, '.orb button', 0.95);
 
   // translucent bars float over the chat; the chat leaves room for them
-  var fit = function () { var r = document.documentElement.style; r.setProperty('--topH', $('top').offsetHeight + 'px'); r.setProperty('--barH', bar.offsetHeight + 'px'); };
+  var fit = function () { var stick = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 140, r = document.documentElement.style; r.setProperty('--topH', $('top').offsetHeight + 'px'); r.setProperty('--barH', bar.offsetHeight + 'px'); if (stick) scroll.scrollTop = scroll.scrollHeight; };
   if (window.ResizeObserver) { var ro = new ResizeObserver(fit); ro.observe($('top')); ro.observe(bar); } else window.addEventListener('resize', fit);
   fit();
 
@@ -373,12 +390,12 @@
     if (vOpen) closeViewer();
     if (p) {
       if (view === 'nahu') nahuScroll = scroll.scrollTop;
-      gen++; busy = false; typing(false);
+      gen++; busy = false; typing(false); resetBox();
       view = p.id; colN.hidden = true; colP.hidden = false;
       who.innerHTML = '<b>' + esc(p.title) + '</b> · ' + esc(p.kicker); document.title = p.title + ' · Nahu Gebreamlak';
       renderProject(p); scroll.scrollTop = 0; M.enter(colP, { dx: 48, dy: 0, scale: 1, response: 0.45 });
     } else {
-      var back = view !== 'nahu'; if (back) { gen++; busy = false; typing(false); } view = 'nahu'; colP.hidden = true; colN.hidden = false; colP.innerHTML = '';
+      var back = view !== 'nahu'; if (back) { gen++; busy = false; typing(false); resetBox(); } view = 'nahu'; colP.hidden = true; colN.hidden = false; colP.innerHTML = '';
       who.innerHTML = '<b>Nahu Gebreamlak</b> · product designer'; document.title = 'Nahu Gebreamlak · Product designer';
       if (!started) { started = true; startNahu(); }
       else if (back) { M.enter(colN, { dx: -48, dy: 0, scale: 1, response: 0.45 }); pills(nahuList || top()); scroll.scrollTop = pendingContact ? scroll.scrollHeight : nahuScroll; if (orb) orb.setColor(null); }
