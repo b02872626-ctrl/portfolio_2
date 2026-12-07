@@ -5,7 +5,7 @@
   var M = window.Motion;
   var EMAIL = 'nahusenaygebreamlak@gmail.com';
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var scroll = $('scroll'), colN = $('col-nahu'), colP = $('col-project'), bar = $('bar'), sugg = $('sugg'), txt = $('txt'), send = $('send'), who = $('who');
+  var scroll = $('scroll'), colN = $('col-nahu'), colP = $('col-project'), bar = $('bar'), sugg = $('sugg'), txt = $('txt'), send = $('send'), hint = $('hint'), composer = $('composer'), who = $('who');
   var orb = null, orbBox = null, busy = false, view = 'nahu';
   var short = { kash: 'Kash', afriwork: 'Afriwork', 'employer-research': 'Research', loop: 'Loop' };
   var tone = { kash: 'kash', afriwork: 'afriwork', 'employer-research': 'research', loop: 'loop' };
@@ -56,7 +56,7 @@
   var nahuList = null;
   var pills = function (list) {
     if (view === 'nahu') nahuList = list;
-    sugg.innerHTML = ''; sugg.style.pointerEvents = '';
+    sugg.innerHTML = ''; sugg.style.pointerEvents = ''; hint.textContent = list.length ? 'tap one to send' : '';
     list.forEach(function (p, i) {
       var b = el('button', 'pill', ICON + '<span>' + esc(p[0]) + '</span>'); b.type = 'button'; if (p[2]) b.setAttribute('data-orb', p[2]);
       b.addEventListener('click', function () { if (busy) return; p[1](p[0]); });
@@ -79,10 +79,10 @@
     }, 0.002).to(0, { response: 0.5, damping: 1, done: function () { if (orb) { orb.stop(); orb = null; } box.remove(); } });
   };
   // the tapped reply types itself into the message box, then sends
-  var resetBox = function () { txt.classList.remove('typing'); txt.innerHTML = '<span class="ph">Tap a question to send it</span>'; send.classList.remove('on'); };
+  var resetBox = function (waiting) { txt.classList.remove('typing'); txt.innerHTML = ''; send.classList.remove('on'); composer.classList.remove('sending'); hint.textContent = waiting ? (view === 'nahu' ? 'Nahu is typing…' : 'typing…') : ''; };
   var typeOut = function (label) {
     return new Promise(function (done) {
-      txt.innerHTML = '<span class="t"></span>'; txt.classList.add('typing');
+      composer.classList.add('sending'); txt.innerHTML = '<span class="t"></span>'; txt.classList.add('typing');
       var t = txt.firstChild, n = label.length, total = M.reduce ? 0 : Math.min(620, 16 * n + 120), t0 = performance.now();
       var step = function (now) {
         var k = total ? Math.min(1, (now - t0) / total) : 1; t.textContent = label.slice(0, Math.ceil(n * k));
@@ -100,7 +100,7 @@
       var span = txt.querySelector('.t'), from = span ? span.getBoundingClientRect() : null, size = span ? parseFloat(getComputedStyle(span).fontSize) : 19;
       var r = row('d', bubble(esc(label))); r.classList.remove('in'); C().appendChild(r);
       scroll.scrollTop = scroll.scrollHeight;
-      resetBox(); M.liftFrom(r.querySelector('.b'), from, size);
+      resetBox(true); M.liftFrom(r.querySelector('.b'), from, size);
       return wait(460);
     }).then(function () { if (g0 !== gen) throw 'moved'; return say(answer); }).then(function () { busy = false; pills(after()); }, function () { if (g0 === gen) busy = false; });
   };
