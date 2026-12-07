@@ -47,7 +47,7 @@
         stop(); typing(false);
         var node = typeof item === 'string' ? row('g', bubble(item)) : item;
         if (!node.classList.contains('row')) node.classList.add('in');
-        C().appendChild(node); markLast(C(), avCls()); toBottom(); M.enter(node);
+        C().appendChild(node); markLast(C(), avCls()); toBottom(); M.enter(node); if (document.body.classList.contains('intro')) fit();
       });
     });
     return chain;
@@ -107,7 +107,7 @@
     });
   };
   var ask = function (label, answer, after) {
-    busy = true; clearPills(); dropOrb();
+    busy = true; clearPills(); dropOrb(); if (view === 'nahu') document.body.classList.remove('intro');
     var g0 = gen;
     return typeOut(label).then(function () {
       if (g0 !== gen) throw 'moved';
@@ -188,17 +188,7 @@
   }
 
   var startNahu = function () {
-    var box = el('div', 'orb', '<button type="button" aria-label="An orb. Click it or stroke it and it reacts."><canvas width="340" height="340"></canvas></button><div class="say" aria-live="polite"></div>');
-    colN.appendChild(box); orbBox = box;
-    var sayBox = box.querySelector('.say'), sayTimer = null;
-    if (window.mountOrb) {
-      try {
-        orb = window.mountOrb(box.querySelector('canvas'), function (text) {
-          sayBox.innerHTML = ''; var sb = bubble(esc(text)); sayBox.appendChild(sb); M.enter(sb, { dx: -14, dy: 6, scale: 0.9, response: 0.35 }); clearTimeout(sayTimer); sayTimer = setTimeout(function () { sayBox.innerHTML = ''; }, 2600);
-        }, 'plain');
-        box.querySelector('button').addEventListener('click', function (e) { if (e.detail === 0 && orb) orb.emote('hey'); });
-      } catch (err) { orb = null; }
-    }
+    document.body.classList.add('intro');
     var now = new Date(), hh = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
     colN.appendChild(el('p', 'stamp', 'Today ' + hh));
     busy = true;
@@ -405,23 +395,31 @@
   M.press(document, '.orb button', 0.95);
 
   // translucent bars float over the chat; the chat leaves room for them
-  var fit = function () { var stick = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 140, r = document.documentElement.style; r.setProperty('--topH', $('top').offsetHeight + 'px'); r.setProperty('--barH', bar.offsetHeight + 'px'); if (stick) scroll.scrollTop = scroll.scrollHeight; };
+  var fit = function () {
+    var stick = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 140, r = document.documentElement.style, topH = $('top').offsetHeight, barH = bar.offsetHeight;
+    r.setProperty('--topH', topH + 'px'); r.setProperty('--barH', barH + 'px'); if (stick) scroll.scrollTop = scroll.scrollHeight;
+    if (document.body.classList.contains('intro')) {
+      var kids = Array.prototype.filter.call(colN.children, function (k) { return k !== typingRow; }), h = 0;
+      if (kids.length) h = kids[kids.length - 1].offsetTop + kids[kids.length - 1].offsetHeight - kids[0].offsetTop;
+      r.setProperty('--lift', Math.max(0, Math.round((scroll.clientHeight - topH - barH - h - 8) / 2)) + 'px');
+    }
+  };
   if (window.ResizeObserver) { var ro = new ResizeObserver(fit); ro.observe($('top')); ro.observe(bar); } else window.addEventListener('resize', fit);
   fit();
 
   // ---------- routing ----------
-  var started = false, nahuScroll = 0;
+  var started = false, nahuScroll = 0, wasIntro = false;
   var route = function () {
     var id = (location.hash || '').replace('#', ''), p = project(id);
     if (vOpen) closeViewer();
     if (p) {
       if (view === 'nahu') nahuScroll = scroll.scrollTop;
-      gen++; busy = false; typing(false); resetBox();
+      gen++; busy = false; typing(false); resetBox(); wasIntro = document.body.classList.contains('intro') || wasIntro; document.body.classList.remove('intro');
       view = p.id; colN.hidden = true; colP.hidden = false;
       who.innerHTML = '<b>' + esc(p.title) + '</b> · ' + esc(p.kicker); document.title = p.title + ' · Nahu Gebreamlak';
       renderProject(p); scroll.scrollTop = 0; M.enter(colP, { dx: 48, dy: 0, scale: 1, response: 0.45 });
     } else {
-      var back = view !== 'nahu'; if (back) { gen++; busy = false; typing(false); resetBox(); } view = 'nahu'; colP.hidden = true; colN.hidden = false; colP.innerHTML = '';
+      var back = view !== 'nahu'; if (back) { gen++; busy = false; typing(false); resetBox(); if (wasIntro && !pendingContact && !C().querySelector('.row.d')) document.body.classList.add('intro'); wasIntro = false; } view = 'nahu'; colP.hidden = true; colN.hidden = false; colP.innerHTML = '';
       who.innerHTML = '<b>Nahu Gebreamlak</b> · product designer'; document.title = 'Nahu Gebreamlak · Product designer';
       if (!started) { started = true; startNahu(); }
       else if (back) { M.enter(colN, { dx: -48, dy: 0, scale: 1, response: 0.45 }); pills(nahuList || top()); scroll.scrollTop = pendingContact ? scroll.scrollHeight : nahuScroll; if (orb) orb.setColor(null); }

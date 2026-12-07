@@ -248,3 +248,13 @@ h2.stamp{font-size:13px;padding-top:24px}
 .txt{font-size:19px}
 .send{width:40px;height:40px}
 @media (max-width:760px){.txt{font-size:17px}}
+
+/* opening: the first messages and the message box sit together in the middle; the first question sends the box to the bottom */
+#col-nahu,.bar{transition:transform .85s cubic-bezier(.32,.72,0,1)}
+body.intro #col-nahu,body.intro .bar{transform:translateY(calc(-1 * var(--lift,0px)))}
+body.intro .bar{background:none}
+@media (prefers-reduced-motion:reduce){#col-nahu,.bar{transition:none}}
+@media (max-width:760px){
+  .col{padding-top:calc(var(--topH,70px) + 16px);padding-bottom:calc(var(--barH,90px) + 8px)}
+  .col.project{padding-top:calc(var(--topH,70px) + 24px);padding-bottom:calc(var(--barH,90px) + 24px)}
+}
