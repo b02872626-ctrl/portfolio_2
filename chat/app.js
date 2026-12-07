@@ -25,34 +25,39 @@
     var all = col.querySelectorAll('.row.g'); var lastRow = all[all.length - 1];
     if (lastRow && lastRow.querySelector('.b')) { lastRow.classList.add('last'); var av = el('span', 'av' + (avatarCls ? ' ' + avatarCls : ''), avatarCls ? '' : 'NG'); av.setAttribute('aria-hidden', 'true'); lastRow.appendChild(av); }
   };
+  var C = function () { return view === 'nahu' ? colN : colP; };
+  var avCls = function () { return view === 'nahu' ? '' : 'grad ' + tone[view]; };
+  var gen = 0; // bumps when you switch chats, so a half-finished reply in the old chat stops
   var blurOld = function () {
-    var kids = colN.children, lastD = -1, i;
+    var kids = C().children, lastD = -1, i;
     for (i = 0; i < kids.length; i++) if (kids[i].classList.contains('d')) lastD = i;
     for (i = 0; i < kids.length; i++) if (!kids[i].classList.contains('orb')) kids[i].classList.toggle('far', i < lastD);
   };
-  scroll.addEventListener('scroll', function () { colN.classList.toggle('reading', scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight > 120); });
+  scroll.addEventListener('scroll', function () { C().classList.toggle('reading', scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight > 120); });
 
   var typingRow = null;
   var typing = function (on) {
     if (orb) orb.setTyping(on);
-    if (on && !typingRow) { typingRow = row('g', el('div', 'b typing', '<i></i><i></i><i></i>')); typingRow.setAttribute('aria-hidden', 'true'); colN.appendChild(typingRow); toBottom(); M.enter(typingRow, { dy: 8 }); }
+    if (on && !typingRow) { typingRow = row('g', el('div', 'b typing', '<i></i><i></i><i></i>')); typingRow.setAttribute('aria-hidden', 'true'); C().appendChild(typingRow); toBottom(); M.enter(typingRow, { dy: 8 }); }
     if (!on && typingRow) { typingRow.remove(); typingRow = null; }
   };
   // Nahu says a list of things, one after the other, with a short "typing" pause before each
   var say = function (items) {
-    var chain = Promise.resolve();
+    var chain = Promise.resolve(), g0 = gen, stop = function () { if (g0 !== gen) throw 'moved'; };
     items.forEach(function (item) {
-      chain = chain.then(function () { typing(true); return wait(typeof item === 'string' ? Math.min(1300, 380 + item.length * 14) : 650); }).then(function () {
-        typing(false);
+      chain = chain.then(function () { stop(); typing(true); return wait(typeof item === 'string' ? Math.min(1300, 380 + item.length * 14) : 600); }).then(function () {
+        stop(); typing(false);
         var node = typeof item === 'string' ? row('g', bubble(item)) : item;
         if (!node.classList.contains('row')) node.classList.add('in');
-        colN.appendChild(node); markLast(colN); toBottom(); M.enter(node);
+        C().appendChild(node); markLast(C(), avCls()); toBottom(); M.enter(node);
       });
     });
     return chain;
   };
   var srcRect = null;
+  var nahuList = null;
   var pills = function (list) {
+    if (view === 'nahu') nahuList = list;
     bar.innerHTML = ''; bar.style.pointerEvents = '';
     list.forEach(function (p, i) {
       var b = el('button', 'pill', esc(p[0])); b.type = 'button'; if (p[2]) b.setAttribute('data-orb', p[2]);
@@ -76,10 +81,11 @@
   };
   var ask = function (label, answer, after) {
     busy = true; var from = srcRect; srcRect = null; clearPills(); dropOrb();
-    var r = row('d', bubble(esc(label))); colN.appendChild(r); blurOld();
+    var r = row('d', bubble(esc(label))); C().appendChild(r); blurOld();
     scroll.scrollTop = scroll.scrollHeight;
     if (from) M.flipFrom(r.querySelector('.b'), from); else M.enter(r);
-    return wait(420).then(function () { return say(answer); }).then(function () { busy = false; pills(after()); });
+    var g0 = gen;
+    return wait(420).then(function () { if (g0 !== gen) throw 'moved'; return say(answer); }).then(function () { busy = false; pills(after()); }, function () { if (g0 === gen) busy = false; });
   };
 
   // ---------- Nahu's chat ----------
@@ -185,40 +191,43 @@
     if (showN < items.length) { var m = el('button', 'more', '+' + (items.length - showN) + ' more'); m.type = 'button'; m.setAttribute('aria-label', 'Open ' + (items.length - showN) + ' more images'); m.addEventListener('click', open(showN)); box.appendChild(m); for (var k = showN; k < items.length; k++) thumbs.push(m); }
     return box;
   };
-  var renderProject = function (p) {
-    var t = tone[p.id], frag = document.createDocumentFragment();
-    var add = function (node) { frag.appendChild(node); return node; };
-    var g = function (html, cls) { return add(row('g', bubble(html, cls || 'small'))); };
-    var endRun = function () { var rows = frag.querySelectorAll('.row.g'), r = rows[rows.length - 1]; if (r && !r.classList.contains('last') && r.querySelector('.b')) { r.classList.add('last'); var av = el('span', 'av grad ' + t); av.setAttribute('aria-hidden', 'true'); r.appendChild(av); } };
-    add(el('p', 'stamp', esc(p.kicker)));
-    add(row('g', bubble(esc(p.summary), '', 'h1')));
-    g(p.snapshot.map(function (s) { return '<span>' + esc(s[0]) + '</span> &nbsp;' + esc(s[1]); }).join('<br>'), 'small info');
-    endRun();
-    p.sections.forEach(function (s) {
-      add(el('h2', 'stamp', esc(s.title)));
-      if (s.gallery) add(gallery(s.gallery));
-      if (s.html) { var tmp = el('div', '', s.html); Array.prototype.slice.call(tmp.children).forEach(function (c) { g(c.tagName === 'P' ? c.innerHTML : c.outerHTML); }); }
-      if (s.list) s.list.forEach(function (li) { g('<b>' + esc(li[0]) + '</b><br>' + esc(li[1])); });
-      if (s.table) g('<table>' + s.table.map(function (r, i) { return '<tr>' + r.map(function (c) { return (i ? '<td>' : '<th>') + esc(c) + (i ? '</td>' : '</th>'); }).join('') + '</tr>'; }).join('') + '</table>');
-      if (s.swatches) add(el('div', 'sw', s.swatches.map(function (w) { return '<span><i style="background:' + esc(w[1]) + '"></i><span>' + esc(w[0]) + '<br><em>' + esc(w[2]) + '</em></span></span>'; }).join('')));
-      if (s.stats) add(el('div', 'stats', s.stats.map(function (st) { return '<span><b>' + esc(st[0]) + '</b>' + esc(st[1]) + '</span>'; }).join('')));
-      endRun();
-    });
-    var i = PROJECTS.indexOf(p), next = PROJECTS[(i + 1) % PROJECTS.length];
-    add(el('p', 'stamp', 'That’s ' + esc(short[p.id] || p.title) + '.'));
-    colP.innerHTML = ''; colP.appendChild(frag);
-    Array.prototype.forEach.call(colP.querySelectorAll('.in'), function (n) { n.classList.remove('in'); });
-    if (reveal) reveal.disconnect();
-    if (!M.reduce && window.IntersectionObserver) {
-      reveal = new IntersectionObserver(function (es) {
-        var n = 0;
-        es.forEach(function (e) { if (e.isIntersecting) { reveal.unobserve(e.target); M.enter(e.target, { dy: 22, delay: Math.min(n++, 8) * 45 }); } });
-      }, { root: scroll, rootMargin: '0px 0px -30px 0px' });
-      Array.prototype.forEach.call(colP.children, function (k) { k.style.opacity = 0; reveal.observe(k); });
-    }
-    pills([['← Back to Nahu', function () { location.hash = 'nahu'; }], ['Next: ' + (short[next.id] || next.title), function () { location.hash = next.id; }], ['Are you available?', function () { pendingContact = true; location.hash = 'nahu'; }]]);
+  // what a client would ask, section by section, in story order
+  var QS = {
+    kash: { role: 'What was your role?', problem: 'What problem does Kash solve?', goals: 'What did it need to do?', look: 'How did you pick the look?', permission: 'How do you ask for SMS access?', review: 'How does it know what a payment was for?', insight: 'How does it show where money goes?', small: 'Does it work on small phones?', system: 'Is there a design system?', outcome: 'Where is it now?' },
+    afriwork: { role: 'What was your role?', problem: 'What was wrong with sign-up?', audit: 'How did you find the problems?', goals: 'What were you aiming for?', 'jobs-first': 'How does the new flow start?', explore: 'How did you design the CV questions?', flow: 'How does the CV work?', levels: 'What are Basic, Standard and Gold?', apply: 'What happens after applying?', signup: 'How does sign-up work now?', page: 'What does the CV page look like?', measure: 'How will you know it worked?' },
+    'employer-research': { role: 'What was your role?', question: 'What were you trying to find out?', attention: 'What did you find first?', volume: 'What happens on busy jobs?', speed: 'How fast do employers shortlist?', 'hire-form': 'What went wrong with the hire form?', today: 'How do employers see candidates now?', fixes: 'What did you propose?', learned: 'What did you learn?' },
+    loop: { role: 'What was your role?', problem: 'What problem does Loop solve?', goals: 'What were you aiming for?', checkin: 'How does the morning check-in work?', capture: 'How do you add tasks quickly?', setup: 'How do people learn the app?', everyday: 'What do the everyday screens look like?', layout: 'How does it work on a computer?', 'checkins-desk': 'How do check-ins work on desktop?', keyboard: 'Can you use it with the keyboard?', translate: 'How did phone patterns move to desktop?', edges: 'What about narrow windows?', dark: 'Is there a dark mode?', brand: 'What about the brand?' }
   };
-  var pendingContact = false, reveal = null;
+  var answerFor = function (p, s) {
+    var out = [], g = function (html, cls) { out.push(row('g', bubble(html, cls || 'small'))); };
+    if (s.id === 'role') { g(p.snapshot.map(function (x) { return '<span>' + esc(x[0]) + '</span> &nbsp;' + esc(x[1]); }).join('<br>'), 'small info'); return out; }
+    if (s.gallery) out.push(gallery(s.gallery));
+    if (s.html) { var tmp = el('div', '', s.html); Array.prototype.slice.call(tmp.children).forEach(function (c) { g(c.tagName === 'P' ? c.innerHTML : c.outerHTML); }); }
+    if (s.list) s.list.forEach(function (li) { g('<b>' + esc(li[0]) + '</b><br>' + esc(li[1])); });
+    if (s.table) g('<table>' + s.table.map(function (r, i) { return '<tr>' + r.map(function (c) { return (i ? '<td>' : '<th>') + esc(c) + (i ? '</td>' : '</th>'); }).join('') + '</tr>'; }).join('') + '</table>');
+    if (s.swatches) out.push(el('div', 'sw', s.swatches.map(function (w) { return '<span><i style="background:' + esc(w[1]) + '"></i><span>' + esc(w[0]) + '<br><em>' + esc(w[2]) + '</em></span></span>'; }).join('')));
+    if (s.stats) out.push(el('div', 'stats', s.stats.map(function (st) { return '<span><b>' + esc(st[0]) + '</b>' + esc(st[1]) + '</span>'; }).join('')));
+    return out;
+  };
+  var renderProject = function (p) {
+    var q = QS[p.id] || {}, done = {}, i = PROJECTS.indexOf(p), next = PROJECTS[(i + 1) % PROJECTS.length];
+    var all = [{ id: 'role' }].concat(p.sections);
+    var label = function (s) { return q[s.id] || (s.id === 'role' ? 'What was your role?' : 'Tell me about ' + s.title.toLowerCase()); };
+    var after = function () {
+      var left = all.filter(function (s) { return !done[s.id]; }), list = left.slice(0, 3).map(function (s) { return [label(s), function (l) { done[s.id] = true; ask(l, answerFor(p, s), after); }, tone[p.id]]; });
+      if (!left.length) {
+        C().appendChild(el('p', 'stamp', 'That’s all of ' + esc(short[p.id] || p.title) + '.'));
+        return [['Next: ' + (short[next.id] || next.title), function () { location.hash = next.id; }, tone[next.id]], ['Are you available?', function () { pendingContact = true; location.hash = 'nahu'; }, 'maroon'], ['← Back to Nahu', function () { location.hash = 'nahu'; }]];
+      }
+      return list.concat([['← Back to Nahu', function () { location.hash = 'nahu'; }]]);
+    };
+    colP.innerHTML = '';
+    colP.appendChild(el('p', 'stamp', esc(p.kicker)));
+    busy = true; var g0 = gen;
+    say([row('g', bubble(esc(p.summary), '', 'h1'))]).then(function () { if (g0 === gen) { busy = false; pills(after()); } }, function () {});
+    bar.innerHTML = '';
+  };
+  var pendingContact = false;
 
   // ---------- image viewer: opens from the thumbnail, swipe sideways for the next one, drag down to put it back ----------
   var viewer = $('viewer'), vImg = $('vImg'), lastFocus = null, vOpen = false, thumbs = [], R = null, T = null, moved = false;
@@ -358,20 +367,21 @@
   fit();
 
   // ---------- routing ----------
-  var started = false, nahuPills = null, nahuScroll = 0;
+  var started = false, nahuScroll = 0;
   var route = function () {
     var id = (location.hash || '').replace('#', ''), p = project(id);
     if (vOpen) closeViewer();
     if (p) {
-      if (view === 'nahu') { nahuScroll = scroll.scrollTop; nahuPills = Array.prototype.slice.call(bar.children); }
+      if (view === 'nahu') nahuScroll = scroll.scrollTop;
+      gen++; busy = false; typing(false);
       view = p.id; colN.hidden = true; colP.hidden = false;
       who.innerHTML = '<b>' + esc(p.title) + '</b> · ' + esc(p.kicker); document.title = p.title + ' · Nahu Gebreamlak';
       renderProject(p); scroll.scrollTop = 0; M.enter(colP, { dx: 48, dy: 0, scale: 1, response: 0.45 });
     } else {
-      var back = view !== 'nahu'; view = 'nahu'; colP.hidden = true; colN.hidden = false; colP.innerHTML = '';
+      var back = view !== 'nahu'; if (back) { gen++; busy = false; typing(false); } view = 'nahu'; colP.hidden = true; colN.hidden = false; colP.innerHTML = '';
       who.innerHTML = '<b>Nahu Gebreamlak</b> · product designer'; document.title = 'Nahu Gebreamlak · Product designer';
       if (!started) { started = true; startNahu(); }
-      else if (back) { M.enter(colN, { dx: -48, dy: 0, scale: 1, response: 0.45 }); bar.innerHTML = ''; (nahuPills || []).forEach(function (b) { bar.appendChild(b); }); scroll.scrollTop = pendingContact ? scroll.scrollHeight : nahuScroll; if (orb) orb.setColor(null); }
+      else if (back) { M.enter(colN, { dx: -48, dy: 0, scale: 1, response: 0.45 }); pills(nahuList || top()); scroll.scrollTop = pendingContact ? scroll.scrollHeight : nahuScroll; if (orb) orb.setColor(null); }
       if (pendingContact) { pendingContact = false; var go = function () { if (busy) setTimeout(go, 200); else flowContact('Are you available?'); }; go(); }
     }
   };

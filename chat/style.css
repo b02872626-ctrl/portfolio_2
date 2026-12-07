@@ -130,7 +130,7 @@ a{color:inherit}
 h1.b,h2.stamp{font-weight:400;letter-spacing:0}
 h2.stamp{font-size:15px;font-weight:500;color:var(--ink);padding-top:34px}
 .col.reading .row.far{filter:none;opacity:1}
-.tiles.far,.card.far,.stamp.far{filter:blur(3px);opacity:.45;transition:filter .3s,opacity .3s}
+.tiles.far,.card.far,.stamp.far,.att.far,.sw.far,.stats.far{filter:blur(3px);opacity:.45;transition:filter .3s,opacity .3s}
 .col.reading .far{filter:none;opacity:1}
 .bar.wait{opacity:.35;pointer-events:none}
 .bar{transition:opacity .25s}
@@ -151,3 +151,5 @@ h2.stamp{font-size:15px;font-weight:500;color:var(--ink);padding-top:34px}
 @media (max-width:760px){.bar{padding:12px 16px 22px}}
 @media (prefers-reduced-transparency:reduce){.top,.bar{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-contrast:more){.top{border-bottom:1px solid var(--ink)}.bar{border-top:1px solid var(--ink)}}
+
+.col.project{justify-content:flex-end}
