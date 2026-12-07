@@ -36,7 +36,7 @@
     return `
     <section class="wrap hero">
       <h1 class="display reveal">I design ${pill('', 'mobile apps')} and ${pill('', 'web apps')} that feel easy to use.</h1>
-      <p class="meta reveal">${pill('briefcase', 'Product designer at Afriwork')}${pill('pin', 'Addis Ababa · UTC+3')}</p>
+      <p class="meta reveal">${pill('briefcase', 'Available for contract and part-time work')}${pill('pin', 'Addis Ababa · UTC+3')}</p>
       <p class="lead reveal">I turn messy problems into clear flows, screens and design systems, from the first sketch to the files developers build from.</p>
       <div class="actions reveal">
         <a class="btn" href="#kash">See my work</a>
@@ -64,8 +64,10 @@
     return `
     <section class="wrap about-hero">
       <h1 class="h1 reveal">Hi, I’m Nahu.</h1>
-      <p class="meta reveal">${pill('briefcase', 'Product designer at Afriwork')}${pill('play', 'Brand &amp; motion')}${pill('pin', 'Addis Ababa · UTC+3')}</p>
-      <p class="lead reveal">I’m a product designer at Afriwork, a hiring platform in Ethiopia, and I also design brands and motion for startups.</p>
+      <p class="meta reveal">${pill('briefcase', 'Available for contract and part-time work')}${pill('play', 'Brand &amp; motion')}${pill('pin', 'Addis Ababa · UTC+3')}</p>
+      <p class="lead reveal">I’m a product designer in Addis Ababa. I’ve spent seven years in design, the last four in product design, working on mobile apps, web apps and the design systems behind them.</p>
+      <p class="lead reveal">At Afriwork, an Ethiopian job and talent platform, I design how job seekers sign up and apply, and I research how employers use the product.</p>
+      <p class="lead reveal">I also build what I design. I write the flows down step by step and build working versions with AI tools, so I’ve used the product myself before anyone else does. Kash and Loop were both made this way.</p>
     </section>
     <section class="wrap about-grid">
       <div class="card reveal">
