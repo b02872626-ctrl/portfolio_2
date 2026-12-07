@@ -199,3 +199,52 @@ h2.stamp{font-size:15px;font-weight:500;color:var(--ink);padding-top:34px}
 .composer.sending .field{display:flex}
 .composer.sending .hint{display:none}
 .composer{gap:8px;padding:10px}
+
+/* one scale for the chat and the message box: bubbles sized like a real messaging app, same rounding as the box */
+.col{gap:6px;padding-left:64px}
+.b{font-size:17px;line-height:1.4;padding:9px 15px;border-radius:20px;max-width:520px}
+.b.small{font-size:16px;line-height:1.45;max-width:560px}
+.b.info{font-size:14px}
+.row.last.g .b::before{left:-6px;width:16px;height:16px}
+.row.last.g .b::after{left:-10px;width:10px;height:16px}
+.row.d .b::before{right:-6px;width:16px;height:16px}
+.row.d .b::after{right:-10px;width:10px;height:16px}
+.av{left:-44px;width:32px;height:32px;font-size:11px}
+.stamp{font-size:12px;padding-top:16px}
+h2.stamp{font-size:13px;padding-top:24px}
+.typing{padding:14px 15px}
+.typing i{width:7px;height:7px}
+.tiles{width:min(600px,100%);gap:6px}
+.tile{gap:12px;border-radius:20px;padding:12px 14px}
+.tile i{width:38px;height:38px}
+.tile b{font-size:16px;letter-spacing:-.01em}
+.tile small{font-size:13px}
+.tile em{font-size:18px}
+.b.steps{font-size:16px;padding:12px 16px;gap:6px}
+.b.steps small{font-size:14px}
+.card{border-radius:20px;padding:16px 18px;gap:12px;width:min(480px,100%)}
+.card .mail{font-size:20px}
+.btn{font-size:14px;padding:9px 15px;min-height:38px}
+.att button{width:96px;height:96px;border-radius:14px}
+.att button.wide{width:152px}
+.sw{border-radius:20px;padding:12px 16px;font-size:14px}
+.sw i{width:24px;height:24px}
+.stats span{border-radius:20px;padding:12px 16px;font-size:14px}
+.stats b{font-size:30px}
+.b table{font-size:14px}
+.orb .say .b{font-size:17px}
+.orb .say{left:calc(50% + 118px);top:60px}
+.composer{border-radius:22px}
+.txt{font-size:17px}
+.bar{padding-left:max(48px,calc(50% - 410px));padding-right:max(48px,calc(50% - 410px))}
+@media (max-width:760px){
+  .col{padding-left:48px}
+  .b{font-size:16px;padding:8px 14px;border-radius:19px}
+  .b.small{font-size:15px}
+  .av{left:-38px;width:28px;height:28px;font-size:10px}
+  .tile b{font-size:16px}
+  .att button{width:84px;height:84px}.att button.wide{width:132px}
+  .orb .say .b{font-size:16px}
+  .txt{font-size:16px}
+  .bar{padding-left:10px;padding-right:10px}
+}
