@@ -1,0 +1,371 @@
+// The portfolio as a chat. Nahu's lines are scripted; the visitor answers by tapping a reply.
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var PROJECTS = window.PROJECTS || [];
+  var M = window.Motion;
+  var EMAIL = 'nahusenaygebreamlak@gmail.com';
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var scroll = $('scroll'), colN = $('col-nahu'), colP = $('col-project'), bar = $('bar'), who = $('who');
+  var orb = null, busy = false, view = 'nahu';
+  var short = { kash: 'Kash', afriwork: 'Afriwork', 'employer-research': 'Research', loop: 'Loop' };
+  var tone = { kash: 'kash', afriwork: 'afriwork', 'employer-research': 'research', loop: 'loop' };
+
+  var el = function (tag, cls, html) { var n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var wait = function (ms) { return new Promise(function (r) { setTimeout(r, reduce ? 0 : ms); }); };
+  var toBottom = function () { scroll.scrollTo({ top: scroll.scrollHeight, behavior: reduce ? 'auto' : 'smooth' }); };
+  var project = function (id) { for (var i = 0; i < PROJECTS.length; i++) if (PROJECTS[i].id === id) return PROJECTS[i]; return null; };
+
+  // ---------- building blocks ----------
+  var row = function (side, node) { var r = el('div', 'row ' + side + ' in'); r.appendChild(node); return r; };
+  var bubble = function (html, cls, tag) { return el(tag || 'p', 'b' + (cls ? ' ' + cls : ''), html); };
+  // the avatar and the bubble tail sit on the last message of a run
+  var markLast = function (col, avatarCls) {
+    var rows = col.querySelectorAll('.row.g.last'); for (var i = 0; i < rows.length; i++) { rows[i].classList.remove('last'); var a = rows[i].querySelector('.av'); if (a) a.remove(); }
+    var all = col.querySelectorAll('.row.g'); var lastRow = all[all.length - 1];
+    if (lastRow && lastRow.querySelector('.b')) { lastRow.classList.add('last'); var av = el('span', 'av' + (avatarCls ? ' ' + avatarCls : ''), avatarCls ? '' : 'NG'); av.setAttribute('aria-hidden', 'true'); lastRow.appendChild(av); }
+  };
+  var blurOld = function () {
+    var kids = colN.children, lastD = -1, i;
+    for (i = 0; i < kids.length; i++) if (kids[i].classList.contains('d')) lastD = i;
+    for (i = 0; i < kids.length; i++) if (!kids[i].classList.contains('orb')) kids[i].classList.toggle('far', i < lastD);
+  };
+  scroll.addEventListener('scroll', function () { colN.classList.toggle('reading', scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight > 120); });
+
+  var typingRow = null;
+  var typing = function (on) {
+    if (orb) orb.setTyping(on);
+    if (on && !typingRow) { typingRow = row('g', el('div', 'b typing', '<i></i><i></i><i></i>')); typingRow.setAttribute('aria-hidden', 'true'); colN.appendChild(typingRow); toBottom(); M.enter(typingRow, { dy: 8 }); }
+    if (!on && typingRow) { typingRow.remove(); typingRow = null; }
+  };
+  // Nahu says a list of things, one after the other, with a short "typing" pause before each
+  var say = function (items) {
+    var chain = Promise.resolve();
+    items.forEach(function (item) {
+      chain = chain.then(function () { typing(true); return wait(typeof item === 'string' ? Math.min(1300, 380 + item.length * 14) : 650); }).then(function () {
+        typing(false);
+        var node = typeof item === 'string' ? row('g', bubble(item)) : item;
+        if (!node.classList.contains('row')) node.classList.add('in');
+        colN.appendChild(node); markLast(colN); toBottom(); M.enter(node);
+      });
+    });
+    return chain;
+  };
+  var srcRect = null;
+  var pills = function (list) {
+    bar.innerHTML = ''; bar.style.pointerEvents = '';
+    list.forEach(function (p, i) {
+      var b = el('button', 'pill', esc(p[0])); b.type = 'button'; if (p[2]) b.setAttribute('data-orb', p[2]);
+      b.addEventListener('click', function () { if (busy) return; srcRect = b.getBoundingClientRect(); b.style.visibility = 'hidden'; p[1](p[0]); });
+      bar.appendChild(b);
+      M.enter(b, { dy: 12, scale: 0.94, delay: 60 + i * 45, response: 0.4 });
+    });
+  };
+  var clearPills = function () {
+    bar.style.pointerEvents = 'none';
+    Array.prototype.forEach.call(bar.children, function (b) { if (b.style.visibility !== 'hidden' && b.animate) b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out', fill: 'forwards' }); });
+  };
+  var ask = function (label, answer, after) {
+    busy = true; var from = srcRect; srcRect = null; clearPills();
+    var r = row('d', bubble(esc(label))); colN.appendChild(r); blurOld();
+    scroll.scrollTop = scroll.scrollHeight;
+    if (from) M.flipFrom(r.querySelector('.b'), from); else M.enter(r);
+    return wait(420).then(function () { return say(answer); }).then(function () { busy = false; pills(after()); });
+  };
+
+  // ---------- Nahu's chat ----------
+  var asked = {};
+  var top = function (skip) {
+    var all = [['Show me your work', flowWork, 'kash'], ['How do you work?', flowProcess, 'afriwork'], ['Are you available?', flowContact, 'maroon']];
+    return all.filter(function (p) { return p[0] !== skip; });
+  };
+  var tiles = function () {
+    var box = el('div', 'tiles');
+    PROJECTS.forEach(function (p) {
+      var b = el('button', 'tile', '<i class="grad ' + tone[p.id] + '" aria-hidden="true"></i><span><b>' + esc(p.title) + '</b><small>' + esc(p.kicker) + '</small></span><em aria-hidden="true">›</em>');
+      b.type = 'button'; b.setAttribute('data-orb', tone[p.id]);
+      b.addEventListener('click', function () { location.hash = p.id; });
+      box.appendChild(b);
+    });
+    return box;
+  };
+  function flowWork(label) {
+    asked.work = true;
+    ask(label, ['four things I’m proud of. tap one to open it.', tiles()], function () {
+      return [['Start with Kash', function () { location.hash = 'kash'; }, 'kash']].concat(top('Show me your work'));
+    });
+  }
+
+  var steps = [
+    ['Understand', 'who uses it, and what gets in their way', 'How do you start a project?',
+      'I start with the people using it: who they are, what they’re trying to do, and what stops them. I test the current product myself and look at what people actually do, not only what they say.',
+      'On Afriwork I mapped both sign-up paths screen by screen, and found a bug that matched a real support complaint.'],
+    ['Explore', 'a few directions before I pick one', 'How do you come up with the design?',
+      'I draw several directions before choosing one, so the choice comes from comparing them and not from taste.',
+      'For three questions in the Afriwork CV I explored eight versions. One question per screen won.'],
+    ['Design every state', 'empty, loading, errors and small phones too', 'How detailed are your designs?',
+      'Every screen, not only the happy path. I design what happens when there’s nothing to show, when it’s loading, when it fails, and on a small, cheap phone.',
+      'Kash has 62 screens with empty, loading and error states, and the key ones are drawn again at 360 × 780.'],
+    ['Build it', 'a working version, not only pictures', 'Do you build it too?',
+      'Yes. I write the flows down step by step and build working versions with AI tools, so I’ve used the product myself before anyone else does.',
+      'Kash and Loop were both made this way.'],
+    ['Hand over', 'files, a prototype and notes developers can build from', 'How do you hand it over?',
+      'You get organised files, a clickable prototype and notes developers can build from.',
+      'Kash ships with a small system: one font, five corner sizes, 29 components and 23 icons.']
+  ];
+  var stepsDone = {};
+  var stepPills = function () {
+    var list = [];
+    steps.forEach(function (s, i) { if (!stepsDone[i]) list.push([s[2], function (label) { flowStep(i, label); }]); });
+    list.push(['Show me on Kash', function () { location.hash = 'kash'; }, 'kash']);
+    if (list.length < 5) list = list.concat(top('How do you work?'));
+    return list;
+  };
+  function flowProcess(label) {
+    var list = el('div', 'b steps');
+    steps.forEach(function (s, i) { list.appendChild(el('span', '', '<i>' + (i + 1) + '</i><span><b>' + s[0] + '</b><small>' + s[1] + '</small></span>')); });
+    ask(label, ['five steps, every time.', row('g', list), 'ask me about any of them.'], stepPills);
+  }
+  function flowStep(i, label) {
+    stepsDone[i] = true;
+    ask(label, [steps[i][3], row('g', bubble('<span class="eg">for example</span> ' + steps[i][4], 'small'))], stepPills);
+  }
+
+  function flowContact(label) {
+    var card = el('div', 'card', '<a class="mail" href="mailto:' + EMAIL + '">' + EMAIL + '</a><div><button class="btn dark" type="button" id="copyMail">Copy email</button><a class="btn" href="https://www.linkedin.com/in/nahusenay-gebreamlak-a92832230/" target="_blank" rel="noopener">LinkedIn ↗</a><a class="btn" href="https://www.instagram.com/rass_nahu/" target="_blank" rel="noopener">Instagram ↗</a></div>');
+    card.querySelector('#copyMail').addEventListener('click', function (e) {
+      var b = e.currentTarget, done = function (t) { b.textContent = t; setTimeout(function () { b.textContent = 'Copy email'; }, 1800); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(EMAIL).then(function () { done('Copied'); }, function () { done('Press and hold the address'); });
+      else done('Press and hold the address');
+    });
+    ask(label, ['yes. contract and part-time, remote.', 'tell me what you’re building, and I’ll reply with a plan and an estimate.', card, 'I’m in Addis Ababa, UTC+3.'], function () { return top('Are you available?'); });
+  }
+
+  var startNahu = function () {
+    var box = el('div', 'orb', '<button type="button" aria-label="An orb. Click it or stroke it and it reacts."><canvas width="340" height="340"></canvas></button><div class="say" aria-live="polite"></div>');
+    colN.appendChild(box);
+    var sayBox = box.querySelector('.say'), sayTimer = null;
+    if (window.mountOrb) {
+      try {
+        orb = window.mountOrb(box.querySelector('canvas'), function (text) {
+          sayBox.innerHTML = ''; var sb = bubble(esc(text)); sayBox.appendChild(sb); M.enter(sb, { dx: -14, dy: 6, scale: 0.9, response: 0.35 }); clearTimeout(sayTimer); sayTimer = setTimeout(function () { sayBox.innerHTML = ''; }, 2600);
+        }, 'plain');
+        box.querySelector('button').addEventListener('click', function (e) { if (e.detail === 0 && orb) orb.emote('hey'); });
+      } catch (err) { orb = null; }
+    }
+    var now = new Date(), hh = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
+    colN.appendChild(el('p', 'stamp', 'Today ' + hh));
+    busy = true;
+    var h1 = row('g', bubble('I design apps that feel easy to use.', '', 'h1'));
+    say(['hey', h1, 'that’s the short version. ask me anything.']).then(function () { busy = false; pills(top()); });
+  };
+  // the orb takes the colour of whatever chat the pointer is on
+  document.addEventListener('pointerover', function (e) {
+    if (!orb || view !== 'nahu') return; var t = e.target.closest ? e.target.closest('[data-orb]') : null; orb.setColor(t ? t.getAttribute('data-orb') : null);
+  });
+
+  // ---------- project chats ----------
+  var shots = [], shotAt = 0;
+  var gallery = function (g) {
+    var box = el('div', 'att'), items = g.items || [], wide = g.kind !== 'phone', showN = items.length > 6 ? 5 : items.length;
+    var thumbs = [], open = function (i) { return function () { openViewer(items, i, thumbs); }; };
+    for (var i = 0; i < showN; i++) {
+      var b = el('button', wide ? 'wide' : '', '<img loading="lazy" src="' + esc(items[i][0]) + '" alt="' + esc(items[i][1] || '') + '">'); b.type = 'button';
+      b.addEventListener('click', open(i)); box.appendChild(b); thumbs.push(b);
+    }
+    if (showN < items.length) { var m = el('button', 'more', '+' + (items.length - showN) + ' more'); m.type = 'button'; m.setAttribute('aria-label', 'Open ' + (items.length - showN) + ' more images'); m.addEventListener('click', open(showN)); box.appendChild(m); for (var k = showN; k < items.length; k++) thumbs.push(m); }
+    return box;
+  };
+  var renderProject = function (p) {
+    var t = tone[p.id], frag = document.createDocumentFragment();
+    var add = function (node) { frag.appendChild(node); return node; };
+    var g = function (html, cls) { return add(row('g', bubble(html, cls || 'small'))); };
+    var endRun = function () { var rows = frag.querySelectorAll('.row.g'), r = rows[rows.length - 1]; if (r && !r.classList.contains('last') && r.querySelector('.b')) { r.classList.add('last'); var av = el('span', 'av grad ' + t); av.setAttribute('aria-hidden', 'true'); r.appendChild(av); } };
+    add(el('p', 'stamp', esc(p.kicker)));
+    add(row('g', bubble(esc(p.summary), '', 'h1')));
+    g(p.snapshot.map(function (s) { return '<span>' + esc(s[0]) + '</span> &nbsp;' + esc(s[1]); }).join('<br>'), 'small info');
+    endRun();
+    p.sections.forEach(function (s) {
+      add(el('h2', 'stamp', esc(s.title)));
+      if (s.gallery) add(gallery(s.gallery));
+      if (s.html) { var tmp = el('div', '', s.html); Array.prototype.slice.call(tmp.children).forEach(function (c) { g(c.tagName === 'P' ? c.innerHTML : c.outerHTML); }); }
+      if (s.list) s.list.forEach(function (li) { g('<b>' + esc(li[0]) + '</b><br>' + esc(li[1])); });
+      if (s.table) g('<table>' + s.table.map(function (r, i) { return '<tr>' + r.map(function (c) { return (i ? '<td>' : '<th>') + esc(c) + (i ? '</td>' : '</th>'); }).join('') + '</tr>'; }).join('') + '</table>');
+      if (s.swatches) add(el('div', 'sw', s.swatches.map(function (w) { return '<span><i style="background:' + esc(w[1]) + '"></i><span>' + esc(w[0]) + '<br><em>' + esc(w[2]) + '</em></span></span>'; }).join('')));
+      if (s.stats) add(el('div', 'stats', s.stats.map(function (st) { return '<span><b>' + esc(st[0]) + '</b>' + esc(st[1]) + '</span>'; }).join('')));
+      endRun();
+    });
+    var i = PROJECTS.indexOf(p), next = PROJECTS[(i + 1) % PROJECTS.length];
+    add(el('p', 'stamp', 'That’s ' + esc(short[p.id] || p.title) + '.'));
+    colP.innerHTML = ''; colP.appendChild(frag);
+    Array.prototype.forEach.call(colP.querySelectorAll('.in'), function (n) { n.classList.remove('in'); });
+    if (reveal) reveal.disconnect();
+    if (!M.reduce && window.IntersectionObserver) {
+      reveal = new IntersectionObserver(function (es) {
+        var n = 0;
+        es.forEach(function (e) { if (e.isIntersecting) { reveal.unobserve(e.target); M.enter(e.target, { dy: 22, delay: Math.min(n++, 8) * 45 }); } });
+      }, { root: scroll, rootMargin: '0px 0px -30px 0px' });
+      Array.prototype.forEach.call(colP.children, function (k) { k.style.opacity = 0; reveal.observe(k); });
+    }
+    pills([['← Back to Nahu', function () { location.hash = 'nahu'; }], ['Next: ' + (short[next.id] || next.title), function () { location.hash = next.id; }], ['Are you available?', function () { pendingContact = true; location.hash = 'nahu'; }]]);
+  };
+  var pendingContact = false, reveal = null;
+
+  // ---------- image viewer: opens from the thumbnail, swipe sideways for the next one, drag down to put it back ----------
+  var viewer = $('viewer'), vImg = $('vImg'), lastFocus = null, vOpen = false, thumbs = [], R = null, T = null, moved = false;
+  var chrome = [$('vClose'), $('vCap'), viewer.querySelector('.vnav')];
+  var paintV = function () {
+    var p = Math.max(0, Math.min(1.05, vp.x)), x = vx.x, y = vy.x, pull = Math.max(0, y) / (window.innerHeight || 800);
+    viewer.style.backgroundColor = 'rgba(252,252,252,' + (1 * Math.min(1, p) * (1 - Math.min(1, pull * 1.6))) + ')';
+    var ui = Math.min(1, p) * (1 - Math.min(1, pull * 4)); chrome.forEach(function (c) { c.style.opacity = ui; });
+    var shrink = 1 - Math.min(0.3, pull * 0.5);
+    if (R && T) {
+      var q = 1 - Math.min(1, p), s0 = T.width / R.width, s = (1 + (s0 - 1) * q) * shrink;
+      var tx = (T.left + T.width / 2 - (R.left + R.width / 2)) * q + x, ty = (T.top - R.top) * q + y;
+      var cut = Math.max(0, R.height - T.height / s0) * q, rad = (18 + 6 * (1 - q)) / s;
+      vImg.style.opacity = 1;
+      vImg.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
+      vImg.style.clipPath = 'inset(0 0 ' + cut + 'px 0 round ' + rad + 'px)';
+    } else {
+      vImg.style.opacity = Math.min(1, p);
+      vImg.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + (0.92 + 0.08 * Math.min(1, p)) * shrink + ')';
+      vImg.style.clipPath = '';
+    }
+  };
+  var vp = M.spring(0, paintV, 0.001), vx = M.spring(0, paintV, 0.3), vy = M.spring(0, paintV, 0.3);
+  var thumbRect = function () {
+    var t = thumbs[shotAt]; if (!t || !document.body.contains(t)) return null;
+    var r = t.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight && r.width ? r : null;
+  };
+  var measure = function () { var tf = vImg.style.transform, cp = vImg.style.clipPath; vImg.style.transform = 'none'; vImg.style.clipPath = 'none'; R = vImg.getBoundingClientRect(); vImg.style.transform = tf; vImg.style.clipPath = cp; };
+  var ready = function (fn) { if (vImg.decode) vImg.decode().then(fn, fn); else if (vImg.complete) fn(); else vImg.onload = fn; };
+  var showShot = function () { var s = shots[shotAt]; vImg.src = s[0]; vImg.alt = s[1] || ''; $('vCap').textContent = s[1] || ''; $('vCount').textContent = (shotAt + 1) + ' of ' + shots.length; $('vPrev').disabled = $('vNext').disabled = shots.length < 2; };
+  function openViewer(items, i, from) {
+    var again = !vOpen && !viewer.hidden; // grabbed again while it was closing: carry on from where it is
+    shots = items; shotAt = i; thumbs = from || []; lastFocus = document.activeElement; vOpen = true;
+    viewer.hidden = false; if (!again) { R = null; vp.set(0); vx.set(0); vy.set(0); }
+    T = thumbRect(); showShot();
+    ready(function () { if (!vOpen) return; measure(); vp.to(1, { response: 0.45, damping: 1 }); paintV(); });
+    $('vClose').focus({ preventScroll: true });
+  }
+  var closeViewer = function (v) {
+    if (!vOpen) return; vOpen = false; T = thumbRect(); measure();
+    vx.to(0, { response: 0.42, damping: 1 }); vy.to(0, { response: 0.42, damping: 1, velocity: v || 0 });
+    vp.to(0, { response: 0.42, damping: 1, done: function () { if (!vOpen) { viewer.hidden = true; viewer.style.backgroundColor = ''; } } });
+    if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+  };
+  var step = function (d, v) {
+    if (shots.length < 2) { vx.to(0, { velocity: v || 0, response: 0.35 }); return; }
+    var W = window.innerWidth;
+    vx.to(-d * W, { response: 0.32, damping: 1, velocity: v || 0, done: function () {
+      shotAt = (shotAt + d + shots.length) % shots.length; showShot();
+      ready(function () { measure(); vx.set(d * W * 0.7); vx.to(0, { response: 0.4, damping: 1 }); });
+    } });
+  };
+  $('vClose').addEventListener('click', function () { closeViewer(); });
+  $('vPrev').addEventListener('click', function () { step(-1); }); $('vNext').addEventListener('click', function () { step(1); });
+  viewer.addEventListener('click', function (e) { if (moved) { moved = false; return; } if (e.target === viewer) closeViewer(); });
+  (function () {
+    var id = null, sx = 0, sy = 0, axis = '', bx = 0, by = 0, tr = M.tracker();
+    viewer.addEventListener('pointerdown', function (e) { if (e.button || (e.target.closest && e.target.closest('button'))) return; id = e.pointerId; sx = e.clientX; sy = e.clientY; axis = ''; moved = false; tr.reset(); tr.add(sx, sy); });
+    viewer.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== id || !vOpen) return;
+      var dx = e.clientX - sx, dy = e.clientY - sy;
+      if (!axis) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; moved = true; viewer.setPointerCapture(id);
+        vx.halt(); vy.halt(); bx = vx.x - (axis === 'x' ? dx : 0); by = vy.x - (axis === 'y' ? dy : 0);
+      }
+      tr.add(e.clientX, e.clientY);
+      if (axis === 'x') { var x = bx + dx; vx.set(shots.length < 2 ? M.rubber(x, window.innerWidth) : x); }
+      else { var y = by + dy; vy.set(y < 0 ? M.rubber(y, window.innerHeight) : y); }
+    });
+    var end = function (e) {
+      if (e.pointerId !== id) return; id = null; if (!axis) return;
+      var v = tr.vel();
+      if (axis === 'x') { var land = vx.x + M.project(v[0]), W = window.innerWidth / 4; if (land < -W) step(1, v[0]); else if (land > W) step(-1, v[0]); else vx.to(0, { velocity: v[0], response: 0.35, damping: Math.abs(v[0]) > 300 ? 0.8 : 1 }); }
+      else { var landY = vy.x + M.project(v[1]); if (landY > 140) closeViewer(v[1]); else vy.to(0, { velocity: v[1], response: 0.35, damping: Math.abs(v[1]) > 300 ? 0.8 : 1 }); }
+      axis = '';
+    };
+    viewer.addEventListener('pointerup', end); viewer.addEventListener('pointercancel', end);
+  })();
+
+  // ---------- chats panel: slides in from the left, and can be thrown back there ----------
+  var panel = $('panel'), scrim = $('scrim'), chatsBtn = $('chatsBtn'), panelOpen = false, panelDragged = false;
+  var pw = function () { return panel.offsetWidth + 32; };
+  var px = M.spring(0, function (x) { panel.style.transform = 'translateX(' + x + 'px)'; scrim.style.opacity = Math.max(0, Math.min(1, 1 + x / pw())); }, 0.3);
+  var buildPanel = function () {
+    var list = $('panelList'); list.innerHTML = '';
+    var item = function (id, avatar, title, sub) {
+      var b = el('button', view === id ? 'on' : '', avatar + '<span><b>' + esc(title) + '</b><small>' + esc(sub) + '</small></span>'); b.type = 'button';
+      if (view === id) b.setAttribute('aria-current', 'page');
+      b.addEventListener('click', function () { if (panelDragged) return; closePanel(); location.hash = id; }); list.appendChild(b);
+    };
+    item('nahu', '<i class="ng" aria-hidden="true">NG</i>', 'Nahu Gebreamlak', 'Product designer · ask me anything');
+    PROJECTS.forEach(function (p) { item(p.id, '<i class="grad ' + tone[p.id] + '" aria-hidden="true"></i>', p.title, p.kicker); });
+  };
+  var openPanel = function () {
+    var wasHidden = panel.hidden; buildPanel(); panel.hidden = false; scrim.hidden = false; panelOpen = true;
+    if (wasHidden) px.set(-pw());
+    px.to(0, { response: 0.42, damping: 1 });
+    chatsBtn.setAttribute('aria-expanded', 'true'); $('panelClose').focus({ preventScroll: true });
+  };
+  function closePanel(v) {
+    if (!panelOpen) return; panelOpen = false; chatsBtn.setAttribute('aria-expanded', 'false');
+    px.to(-pw(), { response: 0.38, damping: 1, velocity: v || 0, done: function () { if (!panelOpen) { panel.hidden = true; scrim.hidden = true; } } });
+    chatsBtn.focus({ preventScroll: true });
+  }
+  chatsBtn.addEventListener('click', openPanel); $('panelClose').addEventListener('click', function () { closePanel(); }); scrim.addEventListener('click', function () { closePanel(); });
+  (function () {
+    var id = null, sx = 0, sy = 0, axis = '', base = 0, tr = M.tracker();
+    panel.addEventListener('pointerdown', function (e) { if (e.button) return; id = e.pointerId; sx = e.clientX; sy = e.clientY; axis = ''; panelDragged = false; tr.reset(); tr.add(sx, 0); });
+    panel.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== id || !panelOpen) return;
+      var dx = e.clientX - sx, dy = e.clientY - sy;
+      if (!axis) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; if (axis === 'x') { panelDragged = true; panel.setPointerCapture(id); px.halt(); base = px.x - dx; } }
+      if (axis !== 'x') return;
+      tr.add(e.clientX, 0); var x = base + dx; px.set(x > 0 ? M.rubber(x, panel.offsetWidth) : x);
+    });
+    var end = function (e) {
+      if (e.pointerId !== id) return; id = null; if (axis !== 'x') return; axis = '';
+      var v = tr.vel()[0], land = px.x + M.project(v);
+      if (land < -pw() / 2) closePanel(v); else px.to(0, { velocity: v, response: 0.35, damping: Math.abs(v) > 300 ? 0.8 : 1 });
+      setTimeout(function () { panelDragged = false; }, 0);
+    };
+    panel.addEventListener('pointerup', end); panel.addEventListener('pointercancel', end);
+  })();
+  document.addEventListener('keydown', function (e) {
+    if (vOpen) { if (e.key === 'Escape') closeViewer(); else if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1); return; }
+    if (e.key === 'Escape') closePanel();
+  });
+
+  // press feedback lands on pointer-down, everywhere you can tap
+  M.press(document, '.pill, .tile, .btn, .round, .chats, .att button, .panel nav button', 0.97);
+  M.press(document, '.orb button', 0.95);
+
+  // translucent bars float over the chat; the chat leaves room for them
+  var fit = function () { var r = document.documentElement.style; r.setProperty('--topH', $('top').offsetHeight + 'px'); r.setProperty('--barH', bar.offsetHeight + 'px'); };
+  if (window.ResizeObserver) { var ro = new ResizeObserver(fit); ro.observe($('top')); ro.observe(bar); } else window.addEventListener('resize', fit);
+  fit();
+
+  // ---------- routing ----------
+  var started = false, nahuPills = null, nahuScroll = 0;
+  var route = function () {
+    var id = (location.hash || '').replace('#', ''), p = project(id);
+    if (vOpen) closeViewer();
+    if (p) {
+      if (view === 'nahu') { nahuScroll = scroll.scrollTop; nahuPills = Array.prototype.slice.call(bar.children); }
+      view = p.id; colN.hidden = true; colP.hidden = false;
+      who.innerHTML = '<b>' + esc(p.title) + '</b> · ' + esc(p.kicker); document.title = p.title + ' · Nahu Gebreamlak';
+      renderProject(p); scroll.scrollTop = 0; M.enter(colP, { dx: 48, dy: 0, scale: 1, response: 0.45 });
+    } else {
+      var back = view !== 'nahu'; view = 'nahu'; colP.hidden = true; colN.hidden = false; colP.innerHTML = '';
+      who.innerHTML = '<b>Nahu Gebreamlak</b> · product designer'; document.title = 'Nahu Gebreamlak · Product designer';
+      if (!started) { started = true; startNahu(); }
+      else if (back) { M.enter(colN, { dx: -48, dy: 0, scale: 1, response: 0.45 }); bar.innerHTML = ''; (nahuPills || []).forEach(function (b) { bar.appendChild(b); }); scroll.scrollTop = pendingContact ? scroll.scrollHeight : nahuScroll; if (orb) orb.setColor(null); }
+      if (pendingContact) { pendingContact = false; var go = function () { if (busy) setTimeout(go, 200); else flowContact('Are you available?'); }; go(); }
+    }
+  };
+  window.addEventListener('hashchange', route);
+  route();
+})();
