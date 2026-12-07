@@ -57,12 +57,26 @@
   var pills = function (list) {
     if (view === 'nahu') nahuList = list;
     sugg.innerHTML = ''; sugg.style.pointerEvents = '';
-    list.forEach(function (p, i) {
+    var make = function (p, before) {
       var b = el('button', 'pill', ICON + '<span>' + esc(p[0]) + '</span>'); b.type = 'button'; if (p[2]) b.setAttribute('data-orb', p[2]);
+      if (p[3] && p[3] !== 'fixed') b.setAttribute('data-q', p[3]);
       b.addEventListener('click', function () { if (busy) return; p[1](p[0]); });
-      sugg.appendChild(b);
-      M.enter(b, { dy: 10, scale: 0.94, delay: 120 + i * 90, response: 0.38 });
-    });
+      sugg.insertBefore(b, before || null); return b;
+    };
+    if (!list.fill) list.forEach(function (p) { make(p); });
+    else {
+      // fixed replies (Back to Nahu) go last; questions fill in ahead of them until the box holds two rows (three on a phone)
+      list.forEach(function (p) { if (p[3] === 'fixed') make(p); });
+      var anchor = sugg.firstChild, maxRows = window.innerWidth < 760 ? 3 : 2, shown = 0;
+      var rows = function () { var tops = {}; Array.prototype.forEach.call(sugg.children, function (c) { tops[c.offsetTop] = 1; }); return Object.keys(tops).length; };
+      for (var k = 0; k < list.length; k++) {
+        if (list[k][3] === 'fixed') continue;
+        var b = make(list[k], anchor);
+        if (shown >= 2 && rows() > maxRows) { b.remove(); break; }
+        shown++;
+      }
+    }
+    Array.prototype.forEach.call(sugg.children, function (b, i) { M.enter(b, { dy: 10, scale: 0.94, delay: 120 + i * 90, response: 0.38 }); });
   };
   var clearPills = function () {
     sugg.style.pointerEvents = 'none';
@@ -230,13 +244,25 @@
     var q = QS[p.id] || {}, done = {}, i = PROJECTS.indexOf(p), next = PROJECTS[(i + 1) % PROJECTS.length];
     var all = [{ id: 'role' }].concat(p.sections);
     var label = function (s) { return q[s.id] || (s.id === 'role' ? 'What was your role?' : 'Tell me about ' + s.title.toLowerCase()); };
+    // the questions in story order; one the visitor skips past moves to the end, so it comes back last
+    var queue = all.slice();
+    var pick = function (s, l) {
+      var xi = queue.indexOf(s);
+      Array.prototype.forEach.call(sugg.querySelectorAll('[data-q]'), function (b) {
+        var id = b.getAttribute('data-q'), j = -1;
+        for (var k = 0; k < queue.length; k++) if (queue[k].id === id) j = k;
+        if (j > -1 && j < queue.indexOf(s)) { var o = queue.splice(j, 1)[0]; queue.push(o); }
+      });
+      queue.splice(queue.indexOf(s), 1); done[s.id] = true;
+      ask(l, answerFor(p, s), after);
+    };
     var after = function () {
-      var left = all.filter(function (s) { return !done[s.id]; }), list = left.slice(0, 3).map(function (s) { return [label(s), function (l) { done[s.id] = true; ask(l, answerFor(p, s), after); }, tone[p.id]]; });
+      var left = queue, list = left.map(function (s) { return [label(s), function (l) { pick(s, l); }, tone[p.id], s.id]; });
       if (!left.length) {
         C().appendChild(el('p', 'stamp', 'That’s all of ' + esc(short[p.id] || p.title) + '.'));
         return [['Next: ' + (short[next.id] || next.title), function () { location.hash = next.id; }, tone[next.id]], ['Are you available?', function () { pendingContact = true; location.hash = 'nahu'; }, 'maroon'], ['← Back to Nahu', function () { location.hash = 'nahu'; }]];
       }
-      return list.concat([['← Back to Nahu', function () { location.hash = 'nahu'; }]]);
+      var out = list.concat([['← Back to Nahu', function () { location.hash = 'nahu'; }, null, 'fixed']]); out.fill = true; return out;
     };
     colP.innerHTML = '';
     colP.appendChild(el('p', 'stamp', esc(p.kicker)));
