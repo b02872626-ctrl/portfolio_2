@@ -107,7 +107,11 @@
     });
   };
   var ask = function (label, answer, after) {
-    busy = true; clearPills(); dropOrb(); if (view === 'nahu') document.body.classList.remove('intro');
+    busy = true; clearPills(); dropOrb();
+    if (view === 'nahu') {
+      document.body.classList.remove('intro'); rest();
+      if (greetEl) { var ge = greetEl; greetEl = null; ge.style.pointerEvents = 'none'; if (ge.animate && !M.reduce) ge.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-36px)' }], { duration: 520, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }); setTimeout(function () { ge.remove(); }, M.reduce ? 0 : 540); }
+    }
     var g0 = gen;
     return typeOut(label).then(function () {
       if (g0 !== gen) throw 'moved';
@@ -187,13 +191,12 @@
     ask(label, ['yes. contract and part-time, remote.', 'tell me what you’re building, and I’ll reply with a plan and an estimate.', card, 'I’m in Addis Ababa, UTC+3.'], function () { return top('Are you available?'); });
   }
 
+  var greetEl = null;
   var startNahu = function () {
     document.body.classList.add('intro');
-    var now = new Date(), hh = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
-    colN.appendChild(el('p', 'stamp', 'Today ' + hh));
-    busy = true;
-    var h1 = row('g', bubble('I design apps that feel easy to use.', '', 'h1'));
-    say(['hey', h1, 'that’s the short version. ask me anything.']).then(function () { busy = false; pills(top()); });
+    var g = el('div', 'greet', '<h1>Hey, I’m Nahu</h1><p>Product designer. Ask me anything.</p>');
+    colN.appendChild(g); greetEl = g; M.enter(g, { dy: 10, response: 0.6 });
+    pills(top()); fit();
   };
   // the orb takes the colour of whatever chat the pointer is on
   document.addEventListener('pointerover', function (e) {
@@ -407,6 +410,28 @@
   if (window.ResizeObserver) { var ro = new ResizeObserver(fit); ro.observe($('top')); ro.observe(bar); } else window.addEventListener('resize', fit);
   fit();
 
+  // ---------- aurora ----------
+  var AUR = { nahu: ['#7C8CFF', '#F25AA0', '#FF9A4D'], kash: ['#5E6E86', '#C9B98E', '#8FA6C4'], afriwork: ['#FF7A3D', '#FFB36B', '#F0471F'], 'employer-research': ['#9A9AA6', '#5C5C66', '#C9C9D1'], loop: ['#5468E0', '#9FB0FF', '#7C5CFF'] };
+  var aur = $('aurora');
+  // while the aurora moves, nothing sits under the top edge, so the edge blur rests (it would re-blur the moving colours every frame)
+  var restTimer = 0, rest = function () { document.body.classList.add('moving'); clearTimeout(restTimer); restTimer = setTimeout(function () { document.body.classList.remove('moving'); }, 1150); };
+  var tint = function (id) { if (aur.getAttribute('data-c') !== id) { aur.setAttribute('data-c', id); rest(); } var c = AUR[id] || AUR.nahu; aur.style.setProperty('--a1', c[0]); aur.style.setProperty('--a2', c[1]); aur.style.setProperty('--a3', c[2]); };
+  (function () {
+    var leans = aur.querySelectorAll('.lean'), k = [[70, 34], [110, 46], [86, 40]], tx = 0, ty = 0, x = 0, y = 0, raf = 0;
+    var tick = function () {
+      x += (tx - x) * 0.045; y += (ty - y) * 0.045;
+      for (var i = 0; i < leans.length; i++) leans[i].style.transform = 'translate(' + (x * k[i][0]).toFixed(1) + 'px,' + (y * k[i][1]).toFixed(1) + 'px) scale(' + (1 + Math.abs(x) * 0.03).toFixed(3) + ')';
+      raf = (Math.abs(tx - x) > 0.001 || Math.abs(ty - y) > 0.001) ? requestAnimationFrame(tick) : 0;
+    };
+    var go = function () { if (!raf) raf = requestAnimationFrame(tick); };
+    window.addEventListener('pointermove', function (e) {
+      if (M.reduce || e.pointerType === 'touch') return;
+      tx = Math.max(-1, Math.min(1, (e.clientX / window.innerWidth - 0.5) * 2)); ty = Math.max(-1, Math.min(1, (e.clientY / window.innerHeight - 0.3) * 2)); go();
+    });
+    document.addEventListener('pointerleave', function () { tx = 0; ty = 0; go(); });
+    document.documentElement.addEventListener('mouseleave', function () { tx = 0; ty = 0; go(); });
+  })();
+
   // ---------- routing ----------
   var started = false, nahuScroll = 0, wasIntro = false;
   var route = function () {
@@ -417,9 +442,9 @@
       gen++; busy = false; typing(false); resetBox(); wasIntro = document.body.classList.contains('intro') || wasIntro; document.body.classList.remove('intro');
       view = p.id; colN.hidden = true; colP.hidden = false;
       who.innerHTML = '<b>' + esc(p.title) + '</b> · ' + esc(p.kicker); document.title = p.title + ' · Nahu Gebreamlak';
-      renderProject(p); scroll.scrollTop = 0; M.enter(colP, { dx: 48, dy: 0, scale: 1, response: 0.45 });
+      tint(p.id); renderProject(p); scroll.scrollTop = 0; M.enter(colP, { dx: 48, dy: 0, scale: 1, response: 0.45 });
     } else {
-      var back = view !== 'nahu'; if (back) { gen++; busy = false; typing(false); resetBox(); if (wasIntro && !pendingContact && !C().querySelector('.row.d')) document.body.classList.add('intro'); wasIntro = false; } view = 'nahu'; colP.hidden = true; colN.hidden = false; colP.innerHTML = '';
+      tint('nahu'); var back = view !== 'nahu'; if (back) { gen++; busy = false; typing(false); resetBox(); if (wasIntro && !pendingContact && greetEl) document.body.classList.add('intro'); wasIntro = false; } view = 'nahu'; colP.hidden = true; colN.hidden = false; colP.innerHTML = '';
       who.innerHTML = '<b>Nahu Gebreamlak</b> · product designer'; document.title = 'Nahu Gebreamlak · Product designer';
       if (!started) { started = true; startNahu(); }
       else if (back) { M.enter(colN, { dx: -48, dy: 0, scale: 1, response: 0.45 }); pills(nahuList || top()); scroll.scrollTop = pendingContact ? scroll.scrollHeight : nahuScroll; if (orb) orb.setColor(null); }
