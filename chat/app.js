@@ -6,7 +6,7 @@
   var EMAIL = 'nahusenaygebreamlak@gmail.com';
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var scroll = $('scroll'), colN = $('col-nahu'), colP = $('col-project'), bar = $('bar'), who = $('who');
-  var orb = null, busy = false, view = 'nahu';
+  var orb = null, orbBox = null, busy = false, view = 'nahu';
   var short = { kash: 'Kash', afriwork: 'Afriwork', 'employer-research': 'Research', loop: 'Loop' };
   var tone = { kash: 'kash', afriwork: 'afriwork', 'employer-research': 'research', loop: 'loop' };
 
@@ -65,8 +65,17 @@
     bar.style.pointerEvents = 'none';
     Array.prototype.forEach.call(bar.children, function (b) { if (b.style.visibility !== 'hidden' && b.animate) b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out', fill: 'forwards' }); });
   };
+  // once the visitor replies, the orb folds away and the conversation takes the space
+  var dropOrb = function () {
+    if (!orbBox) return; var box = orbBox, h = box.offsetHeight; orbBox = null;
+    box.style.overflow = 'hidden'; box.style.pointerEvents = 'none';
+    M.spring(1, function (p) {
+      box.style.height = h * p + 'px'; box.style.marginBottom = -8 * (1 - p) + 'px';
+      box.style.opacity = Math.max(0, p * 1.6 - 0.6); box.style.transform = 'scale(' + (0.8 + 0.2 * p) + ')';
+    }, 0.002).to(0, { response: 0.5, damping: 1, done: function () { if (orb) { orb.stop(); orb = null; } box.remove(); } });
+  };
   var ask = function (label, answer, after) {
-    busy = true; var from = srcRect; srcRect = null; clearPills();
+    busy = true; var from = srcRect; srcRect = null; clearPills(); dropOrb();
     var r = row('d', bubble(esc(label))); colN.appendChild(r); blurOld();
     scroll.scrollTop = scroll.scrollHeight;
     if (from) M.flipFrom(r.querySelector('.b'), from); else M.enter(r);
@@ -143,7 +152,7 @@
 
   var startNahu = function () {
     var box = el('div', 'orb', '<button type="button" aria-label="An orb. Click it or stroke it and it reacts."><canvas width="340" height="340"></canvas></button><div class="say" aria-live="polite"></div>');
-    colN.appendChild(box);
+    colN.appendChild(box); orbBox = box;
     var sayBox = box.querySelector('.say'), sayTimer = null;
     if (window.mountOrb) {
       try {
