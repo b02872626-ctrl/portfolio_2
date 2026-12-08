@@ -155,7 +155,10 @@
     }, 0.002).to(0, { response: 0.5, damping: 1, done: function () { if (orb) { orb.stop(); orb = null; } box.remove(); } });
   };
   // the tapped reply types itself into the message box, then sends
-  var resetBox = function () { txt.classList.remove('typing'); txt.innerHTML = '<span class="ph">Tap a question to send it</span>'; send.classList.remove('on'); };
+  var resetBox = function () {
+    txt.classList.remove('typing'); txt.innerHTML = '<span class="ph">Tap a question to send it</span>'; send.classList.remove('on');
+    var ph = txt.firstChild; if (ph.animate && !M.reduce) ph.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: 80, easing: 'ease-out', fill: 'backwards' });
+  };
   var typeOut = function (label) {
     return new Promise(function (done) {
       txt.innerHTML = '<span class="t"></span>'; txt.classList.add('typing');

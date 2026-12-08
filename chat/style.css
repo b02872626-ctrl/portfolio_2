@@ -319,3 +319,16 @@ body.intro .bar{background:none}
 .sugg{margin-bottom:6px}
 .sugg.shut{display:none}
 @media (max-width:760px){.col{padding-bottom:8px}.col.project{padding-bottom:12px}}
+
+/* the text line never changes height, whatever it shows (placeholder, typed text, cursor) */
+.field{height:50px;min-height:0;padding-top:2px;padding-bottom:0;box-sizing:border-box}
+.txt{display:block;height:28px;line-height:28px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.txt .t,.txt .ph{display:inline;line-height:28px}
+.txt.typing::after{height:20px;vertical-align:-4px}
+@media (max-width:760px){.field{height:46px}.txt{height:24px;line-height:24px}.txt .t,.txt .ph{line-height:24px}.txt.typing::after{height:18px}}
+.txt{min-height:0;max-height:28px;flex:1 1 auto}
+@media (max-width:760px){.txt{max-height:24px}}
+/* the blinking cursor floats beside the text instead of sitting in the line, so typed text and placeholder share one baseline */
+.txt.typing::after{content:none}
+.txt .t{position:relative}
+.txt.typing .t::after{content:"";position:absolute;left:100%;top:50%;width:2px;height:1.1em;margin:-.58em 0 0 2px;background:var(--dark);animation:blink 1s steps(1) infinite}
