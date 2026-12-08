@@ -306,3 +306,16 @@ body.moving .fade{visibility:hidden}
 .row.d .b{transform-origin:100% 100%}
 #col-nahu,#col-project{will-change:transform}
 .b .w,.b.steps span .w,.b.steps span span.w{display:inline}
+
+/* layout v2: the message box is part of the page (not floating), and the chat is anchored to the bottom by the browser
+   (column-reverse), so when the box grows or shrinks the chat moves with it in the same frame */
+.scroll{display:flex;flex-direction:column-reverse}
+.scroll>.col{flex:none}
+.col{padding-bottom:10px}
+.col.project{padding-bottom:16px}
+.bar{position:relative;left:auto;right:auto;bottom:auto;flex:none;padding-top:8px;background:var(--bg)}
+body.intro .bar{background:none}
+.composer{gap:0}
+.sugg{margin-bottom:6px}
+.sugg.shut{display:none}
+@media (max-width:760px){.col{padding-bottom:8px}.col.project{padding-bottom:12px}}

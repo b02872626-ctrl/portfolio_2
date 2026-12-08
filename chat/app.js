@@ -14,7 +14,7 @@
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var wait = function (ms) { return new Promise(function (r) { setTimeout(r, reduce ? 0 : ms); }); };
   // the real bottom of the chat, from its laid-out height (scrollHeight also counts the chat's temporary glide offset)
-  var bottomTop = function () { var col = view === 'nahu' ? colN : colP; return Math.max(0, col.offsetHeight - scroll.clientHeight); };
+  var bottomTop = function () { return 0; }; // the scroll box is column-reverse: 0 is the bottom, scrolling up goes negative
   var toBottom = function () { scroll.scrollTop = bottomTop(); };
   // every change to the chat goes through settle(): the layout changes at once, then the whole column glides from
   // where it was to where it now is (a single compositor animation), so nothing jumps and nothing jitters
@@ -48,7 +48,7 @@
   var blurOld = function () {
     /* older messages stay sharp; they only blur as they slide under the top edge (see .fade) */
   };
-  scroll.addEventListener('scroll', function () { C().classList.toggle('reading', scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight > 120); });
+  scroll.addEventListener('scroll', function () { C().classList.toggle('reading', scroll.scrollTop < -120); });
 
   var typingRow = null;
   var typing = function (on) {
@@ -100,11 +100,12 @@
     return chain;
   };
   var ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/></svg>';
-  var nahuList = null;
+  var nahuList = null, suggAnim = null;
   var pills = function (list) {
     if (view === 'nahu') nahuList = list;
-    var h0 = sugg.offsetHeight;
-    sugg.innerHTML = ''; sugg.style.pointerEvents = ''; sugg.style.minHeight = '';
+    if (suggAnim) { suggAnim.cancel(); suggAnim = null; }
+    var h0 = sugg.classList.contains('shut') ? 0 : sugg.offsetHeight;
+    sugg.classList.remove('shut'); sugg.innerHTML = ''; sugg.style.pointerEvents = '';
     var make = function (p, before) {
       var b = el('button', 'pill', ICON + '<span>' + esc(p[0]) + '</span>'); b.type = 'button'; if (p[2]) b.setAttribute('data-orb', p[2]);
       if (p[3] && p[3] !== 'fixed') b.setAttribute('data-q', p[3]);
@@ -126,12 +127,23 @@
     }
     Array.prototype.forEach.call(sugg.children, function (b, i) { if (b.animate && !M.reduce) b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 60 + i * 60, easing: 'ease-out', fill: 'backwards' }); });
     var h1 = sugg.offsetHeight;
-    if (h0 && h1 && h0 !== h1 && sugg.animate && !M.reduce) { var c = M.curve(0.4); sugg.style.overflow = 'hidden'; sugg.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: c.ms, easing: c.ease }).onfinish = function () { sugg.style.overflow = ''; }; }
+    if (h1 && h0 !== h1 && sugg.animate && !M.reduce) {
+      var c = M.curve(0.45); sugg.style.overflow = 'hidden';
+      suggAnim = sugg.animate([{ height: h0 + 'px', marginBottom: (h0 ? 6 : 0) + 'px' }, { height: h1 + 'px', marginBottom: '6px' }], { duration: c.ms, easing: c.ease });
+      suggAnim.onfinish = function () { sugg.style.overflow = ''; suggAnim = null; };
+    }
   };
   var clearPills = function () {
     // the old replies fade but keep their space until the new ones arrive, so the box never jumps in between
+    // the old replies fade, then the reply area folds away so the box is just the text line while Nahu answers
     sugg.style.pointerEvents = 'none';
-    Array.prototype.forEach.call(sugg.children, function (b) { if (b.animate) b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-out', fill: 'forwards' }); else b.style.opacity = 0; });
+    Array.prototype.forEach.call(sugg.children, function (b) { if (b.animate) b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out', fill: 'forwards' }); else b.style.opacity = 0; });
+    var h0 = sugg.offsetHeight;
+    if (!h0 || M.reduce || !sugg.animate) { sugg.classList.add('shut'); return; }
+    if (suggAnim) suggAnim.cancel();
+    var c = M.curve(0.45); sugg.style.overflow = 'hidden';
+    suggAnim = sugg.animate([{ height: h0 + 'px', marginBottom: '6px' }, { height: '0px', marginBottom: '0px' }], { duration: c.ms, easing: c.ease, delay: 120, fill: 'forwards' });
+    suggAnim.onfinish = function () { sugg.classList.add('shut'); sugg.style.overflow = ''; if (suggAnim) suggAnim.cancel(); suggAnim = null; };
   };
   // once the visitor replies, the orb folds away and the conversation takes the space
   var dropOrb = function () {
@@ -468,12 +480,13 @@
 
   // translucent bars float over the chat; the chat leaves room for them
   var fit = function () {
-    var stick = bottomTop() - scroll.scrollTop < 140, r = document.documentElement.style, topH = $('top').offsetHeight, barH = bar.offsetHeight;
-    r.setProperty('--topH', topH + 'px'); r.setProperty('--barH', barH + 'px'); if (stick) scroll.scrollTop = bottomTop();
+    // the box sits in the page layout under the chat, so the chat follows its height in the same frame; no scroll fixing needed
+    var r = document.documentElement.style, topH = $('top').offsetHeight, barH = bar.offsetHeight;
+    r.setProperty('--topH', topH + 'px'); r.setProperty('--barH', barH + 'px');
     if (document.body.classList.contains('intro')) {
       var kids = Array.prototype.filter.call(colN.children, function (k) { return k !== typingRow; }), h = 0;
       if (kids.length) h = kids[kids.length - 1].offsetTop + kids[kids.length - 1].offsetHeight - kids[0].offsetTop;
-      r.setProperty('--lift', Math.max(0, Math.round((scroll.clientHeight - topH - barH - h - 8) / 2)) + 'px');
+      r.setProperty('--lift', Math.max(0, Math.round((scroll.clientHeight - topH - h - 8) / 2)) + 'px');
     }
   };
   if (window.ResizeObserver) { var ro = new ResizeObserver(fit); ro.observe($('top')); ro.observe(bar); } else window.addEventListener('resize', fit);
