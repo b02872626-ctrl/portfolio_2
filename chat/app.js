@@ -200,15 +200,16 @@
     PROJECTS.forEach(function (p) {
       var b = el('button', 'tile', '<i class="grad ' + tone[p.id] + '" aria-hidden="true"></i><span><b>' + esc(p.title) + '</b><small>' + esc(p.kicker) + '</small></span><em aria-hidden="true">›</em>');
       b.type = 'button'; b.setAttribute('data-orb', tone[p.id]);
-      b.addEventListener('click', function () { location.hash = p.id; });
+      b.addEventListener('click', function () { openInline(p); });
       box.appendChild(b);
     });
     return box;
   };
   function flowWork(label) {
+    if (view === 'nahu') tint('nahu');
     asked.work = true;
     ask(label, ['four things I’m proud of. tap one to open it.', tiles()], function () {
-      return [['Start with Kash', function () { location.hash = 'kash'; }, 'kash']].concat(top('Show me your work'));
+      return [['Start with Kash', function (l) { openInline(project('kash'), l); }, 'kash']].concat(top('Show me your work'));
     });
   }
 
@@ -233,11 +234,12 @@
   var stepPills = function () {
     var list = [];
     steps.forEach(function (s, i) { if (!stepsDone[i]) list.push([s[2], function (label) { flowStep(i, label); }]); });
-    list.push(['Show me on Kash', function () { location.hash = 'kash'; }, 'kash']);
+    list.push(['Show me on Kash', function (l) { openInline(project('kash'), l); }, 'kash']);
     if (list.length < 5) list = list.concat(top('How do you work?'));
     return list;
   };
   function flowProcess(label) {
+    if (view === 'nahu') tint('nahu');
     var list = el('div', 'b steps');
     steps.forEach(function (s, i) { list.appendChild(el('span', '', '<i>' + (i + 1) + '</i><span><b>' + s[0] + '</b><small>' + s[1] + '</small></span>')); });
     ask(label, ['five steps, every time.', row('g', list), 'ask me about any of them.'], stepPills);
@@ -248,6 +250,7 @@
   }
 
   function flowContact(label) {
+    if (view === 'nahu') tint('nahu');
     var card = el('div', 'card', '<a class="mail" href="mailto:' + EMAIL + '">' + EMAIL + '</a><div><button class="btn dark" type="button" id="copyMail">Copy email</button><a class="btn" href="https://www.linkedin.com/in/nahusenay-gebreamlak-a92832230/" target="_blank" rel="noopener">LinkedIn ↗</a><a class="btn" href="https://www.instagram.com/rass_nahu/" target="_blank" rel="noopener">Instagram ↗</a></div>');
     card.querySelector('#copyMail').addEventListener('click', function (e) {
       var b = e.currentTarget, done = function (t) { b.textContent = t; setTimeout(function () { b.textContent = 'Copy email'; }, 1800); };
@@ -299,34 +302,57 @@
     if (s.stats) out.push(el('div', 'stats', s.stats.map(function (st) { return '<span><b>' + esc(st[0]) + '</b>' + esc(st[1]) + '</span>'; }).join('')));
     return out;
   };
-  var renderProject = function (p) {
-    var q = QS[p.id] || {}, done = {}, i = PROJECTS.indexOf(p), next = PROJECTS[(i + 1) % PROJECTS.length];
+  // one project's questions. inline = inside your main chat (the conversation just carries on);
+  // otherwise it is the project's own page, opened from the Chats panel or a link
+  var threads = {};
+  var makeThread = function (p, inline) {
+    var key = (inline ? 'in:' : 'pg:') + p.id;
+    if (inline && threads[key]) return threads[key];
+    var q = QS[p.id] || {}, i = PROJECTS.indexOf(p), next = PROJECTS[(i + 1) % PROJECTS.length];
     var all = [{ id: 'role' }].concat(p.sections);
     var label = function (s) { return q[s.id] || (s.id === 'role' ? 'What was your role?' : 'Tell me about ' + s.title.toLowerCase()); };
     // the questions in story order; one the visitor skips past moves to the end, so it comes back last
     var queue = all.slice();
     var pick = function (s, l) {
-      var xi = queue.indexOf(s);
       Array.prototype.forEach.call(sugg.querySelectorAll('[data-q]'), function (b) {
         var id = b.getAttribute('data-q'), j = -1;
         for (var k = 0; k < queue.length; k++) if (queue[k].id === id) j = k;
         if (j > -1 && j < queue.indexOf(s)) { var o = queue.splice(j, 1)[0]; queue.push(o); }
       });
-      queue.splice(queue.indexOf(s), 1); done[s.id] = true;
+      queue.splice(queue.indexOf(s), 1);
+      if (inline) tint(p.id);
       ask(l, answerFor(p, s), after);
     };
     var after = function () {
-      var left = queue, list = left.map(function (s) { return [label(s), function (l) { pick(s, l); }, tone[p.id], s.id]; });
-      if (!left.length) {
+      var list = queue.map(function (s) { return [label(s), function (l) { pick(s, l); }, tone[p.id], s.id]; });
+      var nextName = short[next.id] || next.title;
+      if (!queue.length) {
         var endNote = el('p', 'stamp', 'That’s all of ' + esc(short[p.id] || p.title) + '.'); settle(function () { C().appendChild(endNote); }); fadeIn(endNote, 300);
-        return [['Next: ' + (short[next.id] || next.title), function () { location.hash = next.id; }, tone[next.id]], ['Are you available?', function () { pendingContact = true; location.hash = 'nahu'; }, 'maroon'], ['← Back to Nahu', function () { location.hash = 'nahu'; }]];
+        if (inline) return [['Tell me about ' + nextName, function (l) { openInline(next, l); }, tone[next.id]], ['How do you work?', flowProcess, 'afriwork'], ['Are you available?', flowContact, 'maroon']];
+        return [['Next: ' + nextName, function () { location.hash = next.id; }, tone[next.id]], ['Are you available?', function () { pendingContact = true; location.hash = 'nahu'; }, 'maroon'], ['← Back to Nahu', function () { location.hash = 'nahu'; }]];
       }
-      var out = list.concat([['← Back to Nahu', function () { location.hash = 'nahu'; }, null, 'fixed']]); out.fill = true; return out;
+      var fixed = inline ? ['Other projects', function (l) { flowWork(l); }, 'kash', 'fixed'] : ['← Back to Nahu', function () { location.hash = 'nahu'; }, null, 'fixed'];
+      var out = list.concat([fixed]); out.fill = true; return out;
     };
+    var t = { after: after };
+    if (inline) threads[key] = t;
+    return t;
+  };
+  // a project, right inside your chat: the visitor asks about it, and its questions carry on below everything already said
+  var openInline = function (p, label) {
+    if (busy) return;
+    if (view !== 'nahu') { location.hash = p.id; return; }
+    var t = makeThread(p, true);
+    tint(p.id);
+    var kick = el('p', 'stamp', esc(p.kicker));
+    ask(label || 'Tell me about ' + (short[p.id] || p.title), [kick, row('g', bubble(esc(p.summary)))], t.after);
+  };
+  var renderProject = function (p) {
+    var t = makeThread(p, false);
     colP.innerHTML = '';
     colP.appendChild(el('p', 'stamp', esc(p.kicker)));
     busy = true; var g0 = gen;
-    say([row('g', bubble(esc(p.summary), '', 'h1'))]).then(function () { if (g0 === gen) { busy = false; pills(after()); } }, function () {});
+    say([row('g', bubble(esc(p.summary), '', 'h1'))]).then(function () { if (g0 === gen) { busy = false; pills(t.after()); } }, function () {});
     sugg.innerHTML = '';
   };
   var pendingContact = false;
