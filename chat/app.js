@@ -13,7 +13,24 @@
   var el = function (tag, cls, html) { var n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var wait = function (ms) { return new Promise(function (r) { setTimeout(r, reduce ? 0 : ms); }); };
-  var toBottom = function () { scroll.scrollTo({ top: scroll.scrollHeight, behavior: reduce ? 'auto' : 'smooth' }); };
+  // the real bottom of the chat, from its laid-out height (scrollHeight also counts the chat's temporary glide offset)
+  var bottomTop = function () { var col = view === 'nahu' ? colN : colP; return Math.max(0, col.offsetHeight - scroll.clientHeight); };
+  var toBottom = function () { scroll.scrollTop = bottomTop(); };
+  // every change to the chat goes through settle(): the layout changes at once, then the whole column glides from
+  // where it was to where it now is (a single compositor animation), so nothing jumps and nothing jitters
+  var settle = function (fn) {
+    var col = view === 'nahu' ? colN : colP, kids = col.children, ref = null;
+    for (var i = kids.length - 1; i >= 0; i--) if (kids[i] !== typingRow) { ref = kids[i]; break; }
+    var still = document.body.classList.contains('intro') || M.reduce || !col.animate || !ref;
+    var before = still ? 0 : ref.getBoundingClientRect().top;
+    fn(); scroll.scrollTop = bottomTop();
+    if (still || !ref.isConnected) return;
+    var d = before - ref.getBoundingClientRect().top;
+    if (Math.abs(d) < 0.5) return;
+    var c = M.curve(0.42 + Math.min(0.38, Math.abs(d) / 700)); // bigger moves glide longer, so nothing ever rushes
+    try { col.animate([{ transform: 'translateY(' + d + 'px)' }, { transform: 'translateY(0)' }], { duration: c.ms, easing: c.ease, composite: 'add' }); }
+    catch (e) { col.animate([{ transform: 'translateY(' + d + 'px)' }, { transform: 'none' }], { duration: c.ms, easing: c.ease }); }
+  };
   var project = function (id) { for (var i = 0; i < PROJECTS.length; i++) if (PROJECTS[i].id === id) return PROJECTS[i]; return null; };
 
   // ---------- building blocks ----------
@@ -36,7 +53,7 @@
   var typingRow = null;
   var typing = function (on) {
     if (orb) orb.setTyping(on);
-    if (on && !typingRow) { typingRow = row('g', el('div', 'b typing', '<i></i><i></i><i></i>')); typingRow.setAttribute('aria-hidden', 'true'); C().appendChild(typingRow); toBottom(); M.enter(typingRow, { dy: 8 }); }
+    if (on && !typingRow) { var tr = row('g', el('div', 'b typing', '<i></i><i></i><i></i>')); tr.setAttribute('aria-hidden', 'true'); settle(function () { C().appendChild(tr); }); typingRow = tr; fadeIn(tr, 200); }
     if (!on && typingRow) { typingRow.remove(); typingRow = null; }
   };
   // Nahu says a list of things, one after the other, with a short "typing" pause before each
@@ -57,6 +74,7 @@
     words.forEach(function (w, i) { w.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: i * per, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' }); });
     return words.length * per + 200;
   };
+  var fadeIn = function (n, ms) { if (n.animate && !M.reduce) n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: 'ease-out' }); };
   var say = function (items) {
     var chain = Promise.resolve(), g0 = gen, stop = function () { if (g0 !== gen) throw 'moved'; };
     items.forEach(function (item) {
@@ -67,13 +85,14 @@
         var len = typeof item === 'string' ? item.length : (item.textContent || '').trim().length, isText = typeof item === 'string' || (item.classList && item.classList.contains('row'));
         return wait(isText ? Math.max(700, Math.min(2400, 600 + len * 16)) + Math.random() * 250 : 700);
       }).then(function () {
-        stop(); typing(false);
+        stop();
         var node = typeof item === 'string' ? row('g', bubble(item)) : item;
-        if (!node.classList.contains('row')) node.classList.add('in');
-        C().appendChild(node); markLast(C(), avCls()); toBottom();
+        node.classList.remove('in');
+        // the dots make way for the message in the same moment, so the chat only moves once
+        settle(function () { typing(false); C().appendChild(node); markLast(C(), avCls()); });
         var b = node.classList.contains('row') && node.classList.contains('g') ? node.querySelector('.b:not(.typing)') : null;
-        if (b) { hold = stream(b); if (node.animate && !M.reduce) node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' }); }
-        else M.enter(node);
+        if (b) { hold = stream(b); fadeIn(node, 220); }
+        else fadeIn(node, 320);
         if (document.body.classList.contains('intro')) fit();
         return wait(Math.min(hold, 1300) * 0.85);
       });
@@ -84,7 +103,8 @@
   var nahuList = null;
   var pills = function (list) {
     if (view === 'nahu') nahuList = list;
-    sugg.innerHTML = ''; sugg.style.pointerEvents = '';
+    var h0 = sugg.offsetHeight;
+    sugg.innerHTML = ''; sugg.style.pointerEvents = ''; sugg.style.minHeight = '';
     var make = function (p, before) {
       var b = el('button', 'pill', ICON + '<span>' + esc(p[0]) + '</span>'); b.type = 'button'; if (p[2]) b.setAttribute('data-orb', p[2]);
       if (p[3] && p[3] !== 'fixed') b.setAttribute('data-q', p[3]);
@@ -104,12 +124,14 @@
         shown++;
       }
     }
-    Array.prototype.forEach.call(sugg.children, function (b, i) { M.enter(b, { dy: 10, scale: 0.94, delay: 120 + i * 90, response: 0.38 }); });
+    Array.prototype.forEach.call(sugg.children, function (b, i) { if (b.animate && !M.reduce) b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 60 + i * 60, easing: 'ease-out', fill: 'backwards' }); });
+    var h1 = sugg.offsetHeight;
+    if (h0 && h1 && h0 !== h1 && sugg.animate && !M.reduce) { var c = M.curve(0.4); sugg.style.overflow = 'hidden'; sugg.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: c.ms, easing: c.ease }).onfinish = function () { sugg.style.overflow = ''; }; }
   };
   var clearPills = function () {
+    // the old replies fade but keep their space until the new ones arrive, so the box never jumps in between
     sugg.style.pointerEvents = 'none';
-    setTimeout(function () { if (sugg.style.pointerEvents === 'none') sugg.innerHTML = ''; }, 150);
-    Array.prototype.forEach.call(sugg.children, function (b) { if (b.animate) b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out', fill: 'forwards' }); });
+    Array.prototype.forEach.call(sugg.children, function (b) { if (b.animate) b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-out', fill: 'forwards' }); else b.style.opacity = 0; });
   };
   // once the visitor replies, the orb folds away and the conversation takes the space
   var dropOrb = function () {
@@ -143,10 +165,11 @@
     var g0 = gen;
     return typeOut(label).then(function () {
       if (g0 !== gen) throw 'moved';
-      var span = txt.querySelector('.t'), from = span ? span.getBoundingClientRect() : null, size = span ? parseFloat(getComputedStyle(span).fontSize) : 19;
-      var r = row('d', bubble(esc(label))); r.classList.remove('in'); C().appendChild(r);
-      scroll.scrollTop = scroll.scrollHeight;
-      resetBox(); M.liftFrom(r.querySelector('.b'), from, size);
+      var r = row('d', bubble(esc(label))); r.classList.remove('in');
+      settle(function () { C().appendChild(r); });
+      resetBox();
+      var rb = r.querySelector('.b');
+      if (rb.animate && !M.reduce) rb.animate([{ opacity: 0, transform: 'scale(.82)' }, { opacity: 1, transform: 'scale(1.03)', offset: .6 }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' });
       return wait(650);
     }).then(function () { if (g0 !== gen) throw 'moved'; return say(answer); }).then(function () { busy = false; pills(after()); }, function () { if (g0 === gen) busy = false; });
   };
@@ -280,7 +303,7 @@
     var after = function () {
       var left = queue, list = left.map(function (s) { return [label(s), function (l) { pick(s, l); }, tone[p.id], s.id]; });
       if (!left.length) {
-        C().appendChild(el('p', 'stamp', 'That’s all of ' + esc(short[p.id] || p.title) + '.'));
+        var endNote = el('p', 'stamp', 'That’s all of ' + esc(short[p.id] || p.title) + '.'); settle(function () { C().appendChild(endNote); }); fadeIn(endNote, 300);
         return [['Next: ' + (short[next.id] || next.title), function () { location.hash = next.id; }, tone[next.id]], ['Are you available?', function () { pendingContact = true; location.hash = 'nahu'; }, 'maroon'], ['← Back to Nahu', function () { location.hash = 'nahu'; }]];
       }
       var out = list.concat([['← Back to Nahu', function () { location.hash = 'nahu'; }, null, 'fixed']]); out.fill = true; return out;
@@ -445,8 +468,8 @@
 
   // translucent bars float over the chat; the chat leaves room for them
   var fit = function () {
-    var stick = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 140, r = document.documentElement.style, topH = $('top').offsetHeight, barH = bar.offsetHeight;
-    r.setProperty('--topH', topH + 'px'); r.setProperty('--barH', barH + 'px'); if (stick) scroll.scrollTop = scroll.scrollHeight;
+    var stick = bottomTop() - scroll.scrollTop < 140, r = document.documentElement.style, topH = $('top').offsetHeight, barH = bar.offsetHeight;
+    r.setProperty('--topH', topH + 'px'); r.setProperty('--barH', barH + 'px'); if (stick) scroll.scrollTop = bottomTop();
     if (document.body.classList.contains('intro')) {
       var kids = Array.prototype.filter.call(colN.children, function (k) { return k !== typingRow; }), h = 0;
       if (kids.length) h = kids[kids.length - 1].offsetTop + kids[kids.length - 1].offsetHeight - kids[0].offsetTop;
@@ -493,7 +516,7 @@
       tint('nahu'); var back = view !== 'nahu'; if (back) { gen++; busy = false; typing(false); resetBox(); if (wasIntro && !pendingContact && greetEl) document.body.classList.add('intro'); wasIntro = false; } view = 'nahu'; colP.hidden = true; colN.hidden = false; colP.innerHTML = '';
       who.innerHTML = '<b>Nahu Gebreamlak</b> · product designer'; document.title = 'Nahu Gebreamlak · Product designer';
       if (!started) { started = true; startNahu(); }
-      else if (back) { M.enter(colN, { dx: -48, dy: 0, scale: 1, response: 0.45 }); pills(nahuList || top()); scroll.scrollTop = pendingContact ? scroll.scrollHeight : nahuScroll; if (orb) orb.setColor(null); }
+      else if (back) { M.enter(colN, { dx: -48, dy: 0, scale: 1, response: 0.45 }); pills(nahuList || top()); scroll.scrollTop = pendingContact ? bottomTop() : nahuScroll; if (orb) orb.setColor(null); }
       if (pendingContact) { pendingContact = false; var go = function () { if (busy) setTimeout(go, 200); else flowContact('Are you available?'); }; go(); }
     }
   };
