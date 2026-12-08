@@ -156,17 +156,17 @@
   };
   // the tapped reply types itself into the message box, then sends
   var resetBox = function () {
-    txt.classList.remove('typing'); txt.innerHTML = '<span class="ph">Tap a question to send it</span>'; send.classList.remove('on');
+    txt.classList.remove('composing'); txt.innerHTML = '<span class="ph">Tap a question to send it</span>'; send.classList.remove('on');
     var ph = txt.firstChild; if (ph.animate && !M.reduce) ph.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: 80, easing: 'ease-out', fill: 'backwards' });
   };
   var typeOut = function (label) {
     return new Promise(function (done) {
-      txt.innerHTML = '<span class="t"></span>'; txt.classList.add('typing');
+      txt.innerHTML = '<span class="t"></span>'; txt.classList.add('composing');
       var t = txt.firstChild, n = label.length, total = M.reduce ? 0 : Math.min(1100, 30 * n + 200), t0 = performance.now();
       var step = function (now) {
         var k = total ? Math.min(1, (now - t0) / total) : 1; t.textContent = label.slice(0, Math.ceil(n * k));
         if (k < 1) requestAnimationFrame(step);
-        else { send.classList.add('on'); txt.classList.remove('typing'); setTimeout(done, M.reduce ? 0 : 380); }
+        else { send.classList.add('on'); txt.classList.remove('composing'); setTimeout(done, M.reduce ? 0 : 380); }
       };
       requestAnimationFrame(step);
     });
